@@ -1,0 +1,180 @@
+import { DurableObject } from "cloudflare:workers";
+import { PROTOCOL_VERSION, TOOLS, type Command, type Result } from "../../shared/protocol";
+
+interface Env {
+  DEVICE: DurableObjectNamespace<Device>;
+  ADMIN_SECRET?: string;
+  MCP_SECRET?: string;
+}
+type Outcome = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+
+const json = (body: unknown, status = 200) => Response.json(body, { status });
+const bearer = (req: Request) => req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+
+async function hash(text: string): Promise<string> {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// Secrets shorter than 16 characters are rejected so they cannot be guessed easily.
+async function matches(given: string, secret?: string) {
+  return !!secret && secret.length >= 16 && (await hash(given)) === (await hash(secret));
+}
+
+export default {
+  async fetch(req: Request, env: Env): Promise<Response> {
+    const url = new URL(req.url);
+    const device = env.DEVICE.get(env.DEVICE.idFromName("main"));
+
+    if (url.pathname === "/") {
+      if (req.method !== "POST") return page("");
+      const form = await req.formData();
+      if (!(await matches(String(form.get("password")), env.ADMIN_SECRET))) {
+        return page("Wrong password, or ADMIN_SECRET is not set (16+ characters).", 401);
+      }
+      if (form.get("action") === "revoke") {
+        await device.revoke();
+        return page("Phone removed. Pair again to reconnect.");
+      }
+      return page(`Pairing code: ${await device.newCode()} (works once, expires in 5 minutes)`);
+    }
+
+    if (url.pathname === "/pair" && req.method === "POST") {
+      const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
+      const token = typeof body?.code === "string" ? await device.pair(body.code) : null;
+      return token ? json({ token, protocolVersion: PROTOCOL_VERSION }) : json({ error: "invalid_or_expired_code" }, 401);
+    }
+
+    if (url.pathname === "/ws") return device.fetch(req);
+
+    if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
+      const secret = url.pathname.slice(5) || bearer(req);
+      if (!(await matches(secret, env.MCP_SECRET))) return json({ error: "unauthorized" }, 401);
+      if (req.method !== "POST") return new Response(null, { status: 405 });
+      return mcp(req, device);
+    }
+
+    return json({ error: "not_found" }, 404);
+  },
+};
+
+async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Response> {
+  const msg = (await req.json().catch(() => null)) as any;
+  if (!msg?.method) return json({ jsonrpc: "2.0", id: null, error: { code: -32600, message: "Invalid request" } }, 400);
+  if (msg.id === undefined) return new Response(null, { status: 202 });
+  const reply = (result: unknown) => json({ jsonrpc: "2.0", id: msg.id, result });
+  const fail = (code: number, message: string) => json({ jsonrpc: "2.0", id: msg.id, error: { code, message } });
+
+  if (msg.method === "initialize") {
+    const known = ["2025-11-25", "2025-06-18", "2025-03-26"];
+    const wanted = msg.params?.protocolVersion;
+    return reply({
+      protocolVersion: known.includes(wanted) ? wanted : known[0],
+      capabilities: { tools: {} },
+      serverInfo: { name: "freefall", version: "0.1.0" },
+    });
+  }
+  if (msg.method === "ping") return reply({});
+  if (msg.method === "tools/list") return reply({ tools: TOOLS.map(({ capability, ...t }) => t) });
+  if (msg.method !== "tools/call") return fail(-32601, "Method not found");
+
+  const tool = TOOLS.find((t) => t.name === msg.params?.name);
+  if (!tool) return fail(-32602, "Unknown tool");
+  const args = msg.params.arguments ?? {};
+  const keys = Object.keys(tool.inputSchema.properties);
+  if (Object.keys(args).some((k) => !keys.includes(k)) || keys.some((k) => typeof args[k] !== "string")) {
+    return fail(-32602, "Invalid arguments");
+  }
+  if (tool.name === "open_url" && !/^https?:\/\//i.test(args.url)) return fail(-32602, "URL must be http or https");
+  const out = (await device.run(tool.name, tool.capability, args)) as Outcome;
+  return reply({ content: [{ type: "text", text: JSON.stringify(out.ok ? out.data : out.error) }], isError: !out.ok });
+}
+
+// One Durable Object holds the pairing code, the device token hash and the phone's WebSocket.
+export class Device extends DurableObject<Env> {
+  private pending = new Map<string, (r: Outcome) => void>();
+
+  async newCode(): Promise<string> {
+    const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000;
+    const code = String(n).padStart(8, "0");
+    await this.ctx.storage.put("pairing", { code, expires: Date.now() + 300_000, tries: 0 });
+    return code;
+  }
+
+  async pair(code: string): Promise<string | null> {
+    const p = await this.ctx.storage.get<{ code: string; expires: number; tries: number }>("pairing");
+    if (!p || Date.now() > p.expires || p.tries >= 5) return null;
+    if (p.code !== code) {
+      await this.ctx.storage.put("pairing", { ...p, tries: p.tries + 1 });
+      return null;
+    }
+    await this.ctx.storage.delete("pairing");
+    this.closeSockets("replaced");
+    const token = crypto.randomUUID() + crypto.randomUUID();
+    await this.ctx.storage.put("tokenHash", await hash(token));
+    return token;
+  }
+
+  async revoke() {
+    await this.ctx.storage.delete(["tokenHash", "pairing"]);
+    this.closeSockets("revoked");
+  }
+
+  private closeSockets(reason: string) {
+    for (const ws of this.ctx.getWebSockets()) ws.close(4001, reason);
+  }
+
+  async fetch(req: Request): Promise<Response> {
+    const stored = await this.ctx.storage.get<string>("tokenHash");
+    if (!stored || (await hash(bearer(req))) !== stored) return json({ error: "unauthorized" }, 401);
+    if (req.headers.get("upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
+    this.closeSockets("replaced");
+    const [client, server] = Object.values(new WebSocketPair());
+    this.ctx.acceptWebSocket(server);
+    return new Response(null, { status: 101, webSocket: client });
+  }
+
+  // Never retries: a command is sent at most once, so it cannot run twice.
+  async run(operation: string, capability: string, args: Record<string, unknown>): Promise<Outcome> {
+    const ws = this.ctx.getWebSockets().find((s) => s.readyState === WebSocket.OPEN);
+    if (operation === "connection_status") return { ok: true, data: { connected: !!ws } };
+    if (!ws) return { ok: false, error: { code: "device_offline", message: "The phone is not connected." } };
+    const command: Command = {
+      type: "command", id: crypto.randomUUID(), operation, args, capability,
+      timestamp: Date.now(), protocolVersion: PROTOCOL_VERSION,
+    };
+    return new Promise((resolve) => {
+      // 60 seconds leaves time for the user to approve on the phone.
+      const timer = setTimeout(() => {
+        this.pending.delete(command.id);
+        resolve({ ok: false, error: { code: "timeout", message: "No answer. The action may or may not have run." } });
+      }, 60_000);
+      this.pending.set(command.id, (r) => { clearTimeout(timer); resolve(r); });
+      ws.send(JSON.stringify(command));
+    });
+  }
+
+  webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer) {
+    if (typeof message !== "string") return;
+    let r: Result;
+    try { r = JSON.parse(message); } catch { return; }
+    if (r?.type !== "result") return;
+    this.pending.get(r.id)?.({ ok: r.ok, data: r.data, error: r.error });
+    this.pending.delete(r.id);
+  }
+}
+
+function page(note: string, status = 200): Response {
+  const safe = note.replace(/[<>&]/g, "");
+  return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freefall pairing</title>
+<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:3rem auto;padding:0 16px}
+input,button{display:block;width:100%;box-sizing:border-box;font:inherit;min-height:44px;border-radius:8px;border:1px solid GrayText;padding:0 12px;margin:8px 0}
+output{display:block;margin-top:16px;font-weight:600}</style>
+<h1>Freefall</h1><p>Pair your phone with this Worker.</p>
+<form method="post"><label for="p">Admin password</label><input id="p" type="password" name="password" required>
+<button name="action" value="code">Get pairing code</button><button name="action" value="revoke">Remove paired phone</button></form>
+<output>${safe}</output></html>`, {
+    status,
+    headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" },
+  });
+}
