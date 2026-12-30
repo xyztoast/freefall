@@ -28,6 +28,9 @@ export default {
 
     if (url.pathname === "/") {
       if (req.method !== "POST") return page("");
+      if (!req.headers.get("content-type")?.startsWith("application/x-www-form-urlencoded")) {
+        return json({ error: "wrong_address", message: "Use the MCP URL: /mcp/YOUR_MCP_SECRET" }, 404);
+      }
       const form = await req.formData();
       if (!(await matches(String(form.get("password")), env.ADMIN_SECRET))) {
         return page("Wrong password, or ADMIN_SECRET is not set (16+ characters).", 401);
