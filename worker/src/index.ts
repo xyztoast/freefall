@@ -167,12 +167,18 @@ export class Device extends DurableObject<Env> {
 function page(note: string, status = 200): Response {
   const safe = note.replace(/[<>&]/g, "");
   return new Response(`<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Freefall pairing</title>
-<style>:root{color-scheme:light dark}body{font:16px/1.5 system-ui,sans-serif;max-width:26rem;margin:3rem auto;padding:0 16px}
-input,button{display:block;width:100%;box-sizing:border-box;font:inherit;min-height:44px;border-radius:8px;border:1px solid GrayText;padding:0 12px;margin:8px 0}
-output{display:block;margin-top:16px;font-weight:600}</style>
+<style>:root{color-scheme:light dark;--bg:#f9f9ff;--text:#191c20;--muted:#44474e;--line:#74777f;--accent:#415f91;--on:#fff}
+@media (prefers-color-scheme:dark){:root{--bg:#111318;--text:#e2e2e9;--muted:#c4c6d0;--line:#8e9099;--accent:#aac7ff;--on:#0a305f}}
+body{font:16px/1.5 Roboto,system-ui,sans-serif;background:var(--bg);color:var(--text);max-width:26rem;margin:2rem auto;padding:0 16px}
+h1{font-size:22px;font-weight:500}p{color:var(--muted)}label{font-size:12px;color:var(--muted)}
+input,button{display:block;box-sizing:border-box;font:inherit;min-height:48px}
+input{width:100%;background:transparent;color:var(--text);border:1px solid var(--line);border-radius:4px;padding:0 16px;margin:4px 0 12px}
+button{border-radius:24px;border:1px solid var(--line);background:transparent;color:var(--accent);font-weight:500;padding:0 24px;margin:8px 0;cursor:pointer}
+button.primary{background:var(--accent);color:var(--on);border-color:transparent}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}output{display:block;margin-top:16px;font-size:20px}</style>
 <h1>Freefall</h1><p>Pair your phone with this Worker.</p>
 <form method="post"><label for="p">Admin password</label><input id="p" type="password" name="password" required>
-<button name="action" value="code">Get pairing code</button><button name="action" value="revoke">Remove paired phone</button></form>
+<button class="primary" name="action" value="code">Get pairing code</button><button name="action" value="revoke">Remove paired phone</button></form>
 <output>${safe}</output></html>`, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" },
