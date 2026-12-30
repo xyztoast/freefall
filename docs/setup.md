@@ -10,4 +10,4 @@
    - `MCP_SECRET`: key for your AI client
 6. Your MCP URL is `https://freefall.YOURNAME.workers.dev/mcp/YOUR_MCP_SECRET`.
    Add it as a custom connector in your AI client. Keep it private: anyone with it can use your tools.
-7. Pairing codes come from your Worker's home page. You need the Android app (planned) to use one.
+7. Pairing codes come from your Worker's home page. Get the app (freefall.apk) from your repo Releases page.

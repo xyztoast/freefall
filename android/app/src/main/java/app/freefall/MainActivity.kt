@@ -1,0 +1,112 @@
+package app.freefall
+
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.*
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import okhttp3.*
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.RequestBody.Companion.toRequestBody
+import org.json.JSONObject
+import kotlin.concurrent.thread
+
+class MainActivity : ComponentActivity() {
+    override fun onStart() { super.onStart(); State.visible = true }
+    override fun onStop() { State.visible = false; super.onStop() }
+
+    override fun onCreate(saved: Bundle?) {
+        super.onCreate(saved)
+        if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        setContent {
+            val dark = isSystemInDarkTheme()
+            val context = LocalContext.current
+            val colors = if (Build.VERSION.SDK_INT >= 31) {
+                if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+            } else if (dark) darkColorScheme() else lightColorScheme()
+            MaterialTheme(colorScheme = colors) { Surface(Modifier.fillMaxSize()) { App() } }
+        }
+    }
+
+    private fun link() = Intent(this, LinkService::class.java)
+
+    private fun pair(url: String, code: String) {
+        if (!url.startsWith("https://")) { State.status = "Address must start with https://"; return }
+        State.status = "Pairing"
+        thread {
+            try {
+                val body = JSONObject().put("code", code).toString().toRequestBody("application/json".toMediaType())
+                OkHttpClient().newCall(Request.Builder().url("$url/pair").post(body).build()).execute().use {
+                    check(it.isSuccessful) { "Code wrong or expired" }
+                    Vault.save(this, JSONObject(it.body!!.string()).getString("token"))
+                }
+                prefs(this).edit().putString("url", url).apply()
+                runOnUiThread { stopService(link()); startForegroundService(link()) }
+            } catch (e: Exception) { runOnUiThread { State.status = "Pairing failed: ${e.message}" } }
+        }
+    }
+
+    @Composable
+    private fun App() {
+        var tab by remember { mutableIntStateOf(0) }
+        val store = prefs(this)
+        var url by remember { mutableStateOf(store.getString("url", "") ?: "") }
+        var code by remember { mutableStateOf("") }
+        Column(Modifier.safeDrawingPadding()) {
+            ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
+                listOf("Connection", "Capabilities", "Activity", "Settings").forEachIndexed { i, name ->
+                    Tab(tab == i, { tab = i }, text = { Text(name) })
+                }
+            }
+            Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                when (tab) {
+                    0 -> {
+                        Text(State.status, style = MaterialTheme.typography.titleLarge)
+                        store.getString("url", null)?.let { Text("Worker: $it") }
+                        OutlinedTextField(url, { url = it }, label = { Text("Worker URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        OutlinedTextField(code, { code = it }, label = { Text("Pairing code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                        Button({ pair(url.trim().trimEnd('/'), code.trim()) }) { Text("Pair") }
+                        OutlinedButton({ startForegroundService(link()) }) { Text("Connect") }
+                        OutlinedButton({ stopService(link()) }) { Text("Disconnect") }
+                    }
+                    1 -> {
+                        Text("Off means Freefall asks you each time.")
+                        CAPABILITIES.forEach { (id, name) ->
+                            var on by remember { mutableStateOf(store.getBoolean(id, false)) }
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Column(Modifier.weight(1f)) {
+                                    Text(name)
+                                    Text("No extra Android permission", style = MaterialTheme.typography.bodySmall)
+                                }
+                                Switch(on, { on = it; store.edit().putBoolean(id, it).apply() })
+                            }
+                        }
+                    }
+                    2 -> {
+                        State.version
+                        val list = history(this@MainActivity)
+                        if (list.length() == 0) Text("No actions yet.")
+                        for (i in 0 until list.length()) { Text(list.getString(i)); HorizontalDivider() }
+                    }
+                    else -> {
+                        Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+                        Text("Notifications are needed for approvals and for opening things in the background.")
+                        OutlinedButton({
+                            stopService(link())
+                            store.edit().clear().apply()
+                            url = ""
+                            State.status = "Disconnected"
+                        }) { Text("Forget this Worker") }
+                    }
+                }
+            }
+        }
+    }
+}
