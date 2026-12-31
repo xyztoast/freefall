@@ -20,11 +20,12 @@ Use the Freefall MCP tools only when the user asks you to inspect or interact wi
 
 - Use `screenshot` or `windows_screenshot` to understand visual layouts, especially in games and apps that do not expose accessibility elements.
 - Use `screen_read` or `windows_screen_read` when accessible UI text and element positions are available.
-- Coordinates for taps and swipes use the same scaled coordinate space as the corresponding screenshot.
+- Coordinates for taps, holds, swipes, and drags use the same scaled coordinate space as the corresponding screenshot.
+- Use Android `hold` to keep contact at one point for 100–30000 ms, and `drag` to move between points while maintaining contact for 100–30000 ms.
 - Use `type_text` or `windows_type_text` only after confirming the intended field is focused.
 - Use `press_button` for Android system navigation and `windows_press_button` for supported Windows navigation keys and shortcuts.
 - Use `windows_key_press` for ordinary keyboard input on the active Windows desktop. Its `keys` argument is a comma-separated list, and `duration_ms` controls how long the keys are held before being released. Keep the duration bounded and inspect the screen between actions when appropriate.
-- Raw keyboard injection into other apps is not available on Android; use its touch tools instead.
+- Android `hold` and `drag` are touch gestures, not hardware mouse or keyboard events. Raw keyboard injection into other apps is not available on Android; use touch tools instead.
 
 ## Privacy
 
