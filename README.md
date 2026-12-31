@@ -28,9 +28,28 @@ Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Scree
 5. **Install** `freefall.apk` from your fork's Releases page.
 6. **Pair.** Open your Worker's address, get a code, then enter the Worker URL (no path) and the code in the app. Allow notifications.
 7. **Screen control (optional).** In Capabilities, tap Turn on screen control and enable the accessibility service. If it is greyed out, open the app's system info page, then the menu, then Allow restricted settings.
-8. **Connect your AI** with Streamable HTTP, no OAuth:
+
+## Connect Claude
+
+Freefall has a Claude plugin marketplace. You still need to deploy your own Freefall Worker and pair your phone first (see Setup above).
+
+1. In Claude, open **Customize > Plugins**.
+2. Choose **Add** and then **Add marketplace**.
+3. Enter `xyztoast/freefall` as the GitHub repository.
+4. Find and install the **Freefall** plugin.
+5. When prompted, enter your complete private MCP endpoint:
+
    `https://freefall.YOURNAME.workers.dev/mcp/YOUR_MCP_SECRET`
-   Clients that can send headers may use `/mcp` with `Authorization: Bearer YOUR_MCP_SECRET`.
+
+The endpoint includes your `MCP_SECRET`. Keep it private; don't post it in issues, public repositories, screenshots, or chats.
+
+## Connect other MCP clients
+
+For an MCP-compatible client other than Claude, add Freefall as a Streamable HTTP server, with no OAuth:
+
+`https://freefall.YOURNAME.workers.dev/mcp/YOUR_MCP_SECRET`
+
+Clients that can send headers may instead use `/mcp` with `Authorization: Bearer YOUR_MCP_SECRET`.
 
 ## Tools
 
