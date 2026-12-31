@@ -47,6 +47,7 @@ class Bar(private val context: Context) {
     private var editingInstructions = false
     private var small = false
     private var homeY = 0
+    private var restoreBar: Runnable? = null
     private val params = WindowManager.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, IDLE, PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.LEFT
@@ -98,6 +99,8 @@ class Bar(private val context: Context) {
 
     fun remove() {
         input?.let { if (!editingInstructions) draft = it.text.toString() }
+        restoreBar?.let { task -> root?.removeCallbacks(task) }
+        restoreBar = null
         root?.let { windows.removeView(it) }
         root = null; input = null; editingInstructions = false
         params.flags = IDLE
@@ -112,9 +115,13 @@ class Bar(private val context: Context) {
         view.visibility = View.INVISIBLE
         params.flags = IDLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         windows.updateViewLayout(view, params)
-        view.postDelayed({
+        restoreBar?.let(view::removeCallbacks)
+        val task = Runnable {
             if (root === view) { view.visibility = View.VISIBLE; params.flags = IDLE; windows.updateViewLayout(view, params) }
-        }, millis)
+            restoreBar = null
+        }
+        restoreBar = task
+        view.postDelayed(task, millis)
     }
 
     private fun focus() {
