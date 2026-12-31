@@ -66,6 +66,10 @@ For an MCP-compatible client other than Claude, add Freefall as a Streamable HTT
 
 Clients that can send headers may instead use `/mcp` with `Authorization: Bearer YOUR_MCP_SECRET`.
 
+## Remote feature updates
+
+When the Android app opens, it checks your Worker at `/features` and caches the latest feature catalog. You can also check manually in Settings. Remote features are declarative workflows hosted by your Worker and composed from existing Android actions; they do not download or execute Kotlin, DEX, scripts, or other executable code. Each workflow step still goes through the phone's normal capability approval settings. The initial feature is `open_android_settings`, available through the MCP tool `run_feature`. New workflows can be published by editing `worker/src/features.ts` and redeploying the Worker, without rebuilding the APK. New native Android capabilities still require an app update.
+
 ## Tools
 
 | Tool | Arguments (all strings) | What it does |
