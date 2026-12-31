@@ -53,6 +53,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    @OptIn(ExperimentalMaterial3Api::class)
     @Composable
     private fun App() {
         var tab by remember { mutableIntStateOf(0) }
@@ -77,15 +78,19 @@ class MainActivity : ComponentActivity() {
                         OutlinedButton({ stopService(link()) }) { Text("Disconnect") }
                     }
                     1 -> {
-                        Text("Off means Freefall asks you each time.")
-                        CAPABILITIES.forEach { (id, name) ->
-                            var on by remember { mutableStateOf(store.getBoolean(id, false)) }
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Column(Modifier.weight(1f)) {
-                                    Text(name)
-                                    Text("No extra Android permission", style = MaterialTheme.typography.bodySmall)
+                        Text("Choose what the AI can do.")
+                        ACTIONS.forEach { (id, name) ->
+                            var choice by remember { mutableStateOf(store.getString("perm_$id", "ask")) }
+                            Text(name)
+                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                                listOf("deny" to "Deny", "ask" to "Always ask", "allow" to "Always allow").forEachIndexed { i, (value, label) ->
+                                    SegmentedButton(
+                                        selected = choice == value,
+                                        onClick = { choice = value; store.edit().putString("perm_$id", value).apply() },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 3),
+                                        icon = {},
+                                    ) { Text(label, maxLines = 1) }
                                 }
-                                Switch(on, { on = it; store.edit().putBoolean(id, it).apply() })
                             }
                         }
                     }

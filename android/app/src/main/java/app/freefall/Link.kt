@@ -14,7 +14,16 @@ import java.util.concurrent.TimeUnit
 import javax.crypto.*
 import javax.crypto.spec.GCMParameterSpec
 
-val CAPABILITIES = linkedMapOf("device_info" to "Device information", "apps" to "Apps", "web" to "Web links")
+// Everything the AI can ask for. Each one is set to deny, ask or allow.
+val ACTIONS = linkedMapOf(
+    "device_info" to "Phone model and Android version",
+    "battery_info" to "Battery",
+    "storage_info" to "Storage space",
+    "network_info" to "Network status",
+    "list_apps" to "List installed apps",
+    "launch_app" to "Open apps",
+    "open_url" to "Open web links",
+)
 
 object State {
     var status by mutableStateOf("Disconnected")
@@ -115,10 +124,13 @@ class LinkService : Service() {
         val id = cmd.optString("id")
         if (cmd.optString("type") != "command" || id.isEmpty() || !seen.add(id)) return
         if (cmd.optInt("protocolVersion") != 1) return reply(cmd, false, "unsupported_version", false)
-        val capability = cmd.optString("capability")
-        if (capability !in CAPABILITIES) return reply(cmd, false, "unsupported", false)
-        if (prefs(this).getBoolean(capability, false)) return finish(cmd, true, false)
-        if (!notes.areNotificationsEnabled()) return reply(cmd, false, "capability_disabled", false)
+        val operation = cmd.optString("operation")
+        if (operation !in ACTIONS) return reply(cmd, false, "unsupported", false)
+        when (prefs(this).getString("perm_$operation", "ask")) {
+            "allow" -> return finish(cmd, true, false)
+            "deny" -> return reply(cmd, false, "denied_in_settings", false)
+        }
+        if (!notes.areNotificationsEnabled()) return reply(cmd, false, "notifications_disabled", false)
         waiting[id] = cmd
         fun action(name: String, code: Int) = Notification.Action.Builder(null, name, PendingIntent.getForegroundService(
             this, (id + name).hashCode(), Intent(this, LinkService::class.java).setAction(code.let { if (it == 1) "allow" else "deny" }).putExtra("id", id),

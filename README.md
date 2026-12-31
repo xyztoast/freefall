@@ -25,7 +25,7 @@ Free, self-hosted Android control for AI assistants over MCP. You run your own c
 
 ## Good to know
 
-- Capability switches start off, so the app asks you before each action.
+- In the Capabilities tab, set each action to Deny, Always ask or Always allow. All start on Always ask.
 - Updating the app: uninstall the old one first, then pair again (each build is signed differently).
 - Disconnecting often: set the app's battery usage to unrestricted.
 
