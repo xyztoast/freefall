@@ -101,6 +101,7 @@ class ScreenService : AccessibilityService() {
 
     fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, millis: Long) {
         require(x1 >= 0 && y1 >= 0 && x2 >= 0 && y2 >= 0) { "bad_coordinates" }
+        require(millis in 100L..30000L) { "duration_must_be_100_to_30000_ms" }
         bar?.hide(millis + 700)
         val f = factor()
         point(x2 * f, y2 * f)
