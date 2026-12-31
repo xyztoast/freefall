@@ -1,0 +1,7 @@
+{
+  "description": "Control your Android phone from an MCP-compatible AI client through a Cloudflare Worker that you deploy yourself.",
+  "homepage": "https://github.com/xyztoast/freefall",
+  "identifier": "xyztoast-freefall",
+  "name": "Freefall",
+  "version": "1.0.0"
+}
