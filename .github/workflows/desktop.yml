@@ -46,4 +46,4 @@ jobs:
             Download the installer or portable executable from the assets below.
           files: desktop/dist/*.exe
           fail_on_unmatched_files: true
-          make_latest: true
+          make_latest: false
