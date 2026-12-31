@@ -36,6 +36,9 @@ function render(state){
   statusLabel.textContent=state.status||"Disconnected";
   workerLabel.textContent=state.paired?"Worker: "+state.workerUrl:"This computer is not paired with a Worker.";
   settingsWorker.textContent=state.paired?"Worker: "+state.workerUrl:"No Worker paired.";
+  codeInput.disabled=state.paired===true;
+  document.getElementById("pair").disabled=state.paired===true;
+  codeInput.placeholder=state.paired?"Already paired":"Pairing code";
   if(document.activeElement!==workerInput&&state.workerUrl)workerInput.value=state.workerUrl;
   document.querySelectorAll("[data-capability]").forEach(toggle=>{
     const capability=toggle.dataset.capability;
