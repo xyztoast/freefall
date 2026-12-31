@@ -16,6 +16,7 @@ This is the initial changelog baseline, based on the features currently document
 - URL opening.
 - Screen screenshots and accessibility-based screen reading.
 - Screen interaction tools for tapping, swiping, typing text, and system navigation.
+- Android `hold` and `drag` touch gestures, each supporting durations up to 30 seconds.
 - Windows desktop client with its own pairing token, permissions, and input tools.
 - `windows_key_press` for holding one or more keyboard keys on the active Windows desktop for a bounded duration.
 - Per-tool permission controls: Deny, Always ask, and Always allow.
@@ -33,6 +34,7 @@ This is the initial changelog baseline, based on the features currently document
 ### Known limitations
 
 - Android does not expose a supported API for a regular app to inject arbitrary raw keyboard events into other apps. Android interaction remains touch-based, with text input limited to focused fields.
+- Android holds and drags are simulated touch gestures, not physical mouse button or keyboard events.
 - File access, notification reading, request-source identification, and a server-side activity log or permission check are not implemented.
 - Screenshots and cursor gliding are documented as new and not yet confirmed on a physical phone.
 - The Worker does not currently rate-limit password guesses.
