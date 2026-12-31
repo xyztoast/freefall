@@ -6,7 +6,13 @@ plugins {
 android {
     namespace = "app.freefall"
     compileSdk = 35
-    defaultConfig { applicationId = "app.freefall"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "0.1.0" }
+    defaultConfig {
+        applicationId = "app.freefall"
+        minSdk = 29
+        targetSdk = 35
+        versionCode = System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 1
+        versionName = "0.1.${System.getenv("GITHUB_RUN_NUMBER") ?: "0"}"
+    }
     // Optimized and non-debuggable: debuggable Compose apps are very laggy.
     buildTypes {
         getByName("debug") {
