@@ -48,9 +48,10 @@ Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Scree
 | `screen_read` | none | Up to 200 accessibility elements with positions |
 | `tap` | `x`, `y` | Tap a point |
 | `swipe` | `x1`, `y1`, `x2`, `y2` | Swipe for 400 ms |
+| `type_text` | `text`, `submit`: `yes` or `no` | Type into the focused field |
 | `press_button` | `button`: `back`, `home`, `recents` | System navigation |
 
-**Coordinates:** screenshots are scaled so the longest side is at most 1280 px. `screen_read`, `tap` and `swipe` use that same scale.
+**Coordinates:** screenshots are scaled so the longest side is at most 1024 px. `screen_read`, `tap` and `swipe` use that same scale.
 
 **Games:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot`.
 
@@ -93,6 +94,6 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 
 ## Not built yet
 
-File access, typing text, reading notifications, a chat box back to the AI, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
+File access, reading notifications, a chat box back to the AI, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
 
 Screenshots and cursor gliding are new and have not been confirmed on a phone yet.

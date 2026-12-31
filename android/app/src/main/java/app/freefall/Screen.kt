@@ -11,6 +11,7 @@ import org.json.*
 class ScreenService : AccessibilityService() {
     companion object { var instance: ScreenService? = null }
     private var cursor: View? = null
+    private val worker = java.util.concurrent.Executors.newSingleThreadExecutor()
     private var lastX = -1f
     private var lastY = -1f
     private var glide: android.animation.ValueAnimator? = null
@@ -18,26 +19,28 @@ class ScreenService : AccessibilityService() {
     // Screenshots are shrunk, and every coordinate the AI sees or sends uses that smaller size.
     private fun factor(): Float {
         val b = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
-        return maxOf(1f, maxOf(b.width(), b.height()) / 1280f)
+        return maxOf(1f, maxOf(b.width(), b.height()) / 1024f)
     }
 
     fun screenshot(done: (JSONObject?) -> Unit) {
         if (android.os.Build.VERSION.SDK_INT < 30) return done(null)
+        val wait = if (cursor == null) 0L else 100L
         removeCursor()
         android.os.Handler(mainLooper).postDelayed({
-            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+            takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
                 override fun onSuccess(shot: ScreenshotResult) {
                     val full = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)!!.copy(Bitmap.Config.ARGB_8888, false)
                     shot.hardwareBuffer.close()
                     val f = factor()
                     val small = Bitmap.createScaledBitmap(full, (full.width / f).toInt(), (full.height / f).toInt(), true)
-                    val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
-                    done(JSONObject().put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
-                        .put("width", small.width).put("height", small.height))
+                    val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+                    val result = JSONObject().put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                        .put("width", small.width).put("height", small.height)
+                    mainExecutor.execute { done(result) }
                 }
-                override fun onFailure(code: Int) = done(null)
+                override fun onFailure(code: Int) { mainExecutor.execute { done(null) } }
             })
-        }, 400)
+        }, wait)
     }
 
     private val hide = Runnable { removeCursor() }
@@ -111,6 +114,27 @@ class ScreenService : AccessibilityService() {
         }
         walk(rootInActiveWindow)
         return JSONObject().put("items", items)
+    }
+
+    fun type(text: String, submit: Boolean) {
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            // Sends text the way a keyboard does, which also reaches fields games do not expose.
+            val input = inputMethod?.currentInputConnection
+            if (input != null && inputMethod?.currentInputStarted == true) {
+                input.commitText(text, 1, null)
+                if (submit) {
+                    input.sendKeyEvent(KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_ENTER))
+                    input.sendKeyEvent(KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_ENTER))
+                }
+                return
+            }
+        }
+        val field = checkNotNull(findFocus(AccessibilityNodeInfo.FOCUS_INPUT)) { "no_text_field_tap_one_first" }
+        val value = android.os.Bundle().apply { putCharSequence(AccessibilityNodeInfo.ACTION_ARGUMENT_SET_TEXT_CHARSEQUENCE, text) }
+        check(field.performAction(AccessibilityNodeInfo.ACTION_SET_TEXT, value)) { "typing_failed" }
+        if (submit && android.os.Build.VERSION.SDK_INT >= 30) {
+            check(field.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)) { "typed_but_not_submitted" }
+        }
     }
 
     fun press(button: String) {

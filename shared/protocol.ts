@@ -42,5 +42,6 @@ export const TOOLS = [
   tool("screen_read", "screen", "List text and buttons on the phone screen with their pixel positions. Call before tapping."),
   tool("tap", "screen", "Tap a point on the screen.", { x: str("pixels from left"), y: str("pixels from top") }),
   tool("swipe", "screen", "Swipe between two points.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
+  tool("type_text", "screen", "Type into the focused text field. Much faster than tapping keys. Tap the field first.", { text: str("text to type"), submit: str("yes to press enter or send afterwards, otherwise no") }),
   tool("press_button", "screen", "Press a navigation button.", { button: str("back, home or recents") }),
 ];

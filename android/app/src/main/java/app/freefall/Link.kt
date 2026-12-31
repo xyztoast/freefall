@@ -27,6 +27,7 @@ val ACTIONS = linkedMapOf(
     "screen_read" to "Read the screen",
     "tap" to "Tap",
     "swipe" to "Swipe",
+    "type_text" to "Type text",
     "press_button" to "Back, home and recents",
 )
 
@@ -81,6 +82,11 @@ class LinkService : Service() {
     private val retry = Runnable { connect() }
     private val notes by lazy { getSystemService(NotificationManager::class.java) }
 
+    @Suppress("DEPRECATION")
+    private val awake by lazy {
+        getSystemService(PowerManager::class.java).newWakeLock(PowerManager.SCREEN_BRIGHT_WAKE_LOCK, "freefall:task").apply { setReferenceCounted(false) }
+    }
+
     override fun onBind(intent: Intent?) = null
 
     override fun onCreate() {
@@ -129,6 +135,7 @@ class LinkService : Service() {
         val id = cmd.optString("id")
         if (cmd.optString("type") != "command" || id.isEmpty() || !seen.add(id)) return
         if (cmd.optInt("protocolVersion") != 1) return reply(cmd, false, "unsupported_version", false)
+        awake.acquire(120000)
         val operation = cmd.optString("operation")
         if (operation !in ACTIONS) return reply(cmd, false, "unsupported", false)
         when (prefs(this).getString("perm_$operation", "ask")) {
@@ -186,6 +193,7 @@ class LinkService : Service() {
             "screen_read" -> screen().read()
             "tap" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), 60); out.put("sent", true) }
             "swipe" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), 400); out.put("sent", true) }
+            "type_text" -> { screen().type(args.getString("text"), args.getString("submit") == "yes"); out.put("sent", true) }
             "press_button" -> { screen().press(args.getString("button")); out.put("sent", true) }
             "device_info" -> out.put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
             "battery_info" -> getSystemService(BatteryManager::class.java).let {
@@ -209,6 +217,7 @@ class LinkService : Service() {
         stopped = true
         main.removeCallbacksAndMessages(null)
         socket?.cancel()
+        if (awake.isHeld) awake.release()
         if (!State.status.startsWith("Pairing")) State.status = "Disconnected"
         super.onDestroy()
     }

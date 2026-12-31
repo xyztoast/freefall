@@ -7,6 +7,14 @@ android {
     namespace = "app.freefall"
     compileSdk = 35
     defaultConfig { applicationId = "app.freefall"; minSdk = 29; targetSdk = 35; versionCode = 1; versionName = "0.1.0" }
+    // Optimized and non-debuggable: debuggable Compose apps are very laggy.
+    buildTypes {
+        getByName("debug") {
+            isDebuggable = false
+            isMinifyEnabled = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
+        }
+    }
     buildFeatures { compose = true }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = "17" }
