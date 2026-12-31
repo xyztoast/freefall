@@ -9,7 +9,7 @@ const WINDOWS_OPERATIONS = new Set([
   "windows_connection_status", "windows_device_info", "windows_battery_info", "windows_storage_info",
   "windows_network_info", "windows_list_apps", "windows_launch_app", "windows_open_url",
   "windows_screenshot", "windows_screen_read", "windows_tap", "windows_swipe",
-  "windows_type_text", "windows_press_button"
+  "windows_type_text", "windows_press_button", "windows_key_press"
 ]);
 const REQUIRED_CAPABILITY = {
   windows_device_info: "device_info", windows_battery_info: "device_info",
@@ -17,7 +17,7 @@ const REQUIRED_CAPABILITY = {
   windows_list_apps: "apps", windows_launch_app: "apps",
   windows_open_url: "web", windows_screenshot: "screen", windows_screen_read: "screen",
   windows_tap: "screen", windows_swipe: "screen", windows_type_text: "screen",
-  windows_press_button: "screen"
+  windows_press_button: "screen", windows_key_press: "screen"
 };
 
 let mainWindow;
