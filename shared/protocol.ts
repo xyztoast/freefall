@@ -30,6 +30,11 @@ function tool(name: string, capability: string, description: string, props: Reco
 const str = (description: string) => ({ type: "string", description });
 
 export const TOOLS = [
+  // Remote workflows are composed only from existing, permission-checked Android actions.
+  tool("run_feature", "apps", "Run a remotely published Freefall feature built from existing Android actions.", {
+    feature_id: str("Feature ID returned by the feature catalog")
+  }),
+
   // Android
   tool("connection_status", "none", "Check whether the Android device is connected."),
   tool("device_info", "device_info", "Get model, manufacturer and Android version."),
