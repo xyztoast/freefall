@@ -27,6 +27,7 @@ public struct FFInputUnion { [FieldOffset(0)] public FFKeyInput ki; }
 public struct FFInput { public uint type; public FFInputUnion U; }
 public static class FreefallNative {
   [DllImport("user32.dll")] public static extern bool SetCursorPos(int x, int y);
+  [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
   [DllImport("user32.dll")] public static extern void mouse_event(uint flags, uint dx, uint dy, uint data, UIntPtr extra);
   [DllImport("user32.dll")] public static extern void keybd_event(byte key, byte scan, uint flags, UIntPtr extra);
   [DllImport("user32.dll", SetLastError=true)]
@@ -46,6 +47,7 @@ Add-Type -TypeDefinition $native
 
 $payloadJson = [Text.Encoding]::UTF8.GetString([Convert]::FromBase64String("__PAYLOAD__"))
 $payload = ConvertFrom-Json -InputObject $payloadJson
+[void][FreefallNative]::SetProcessDPIAware()
 $bounds = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
 $scale = [Math]::Max(1.0, [Math]::Max($bounds.Width, $bounds.Height) / 1024.0)
 
