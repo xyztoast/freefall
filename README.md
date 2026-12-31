@@ -2,41 +2,97 @@
 
 chatgpt skydive. for free. for android. as an mcp.
 
-Free, self-hosted Android control for AI assistants over MCP. You run your own copy. No computer tools needed, only a browser and a phone (Android 10+).
+Freefall lets an MCP-compatible AI client see and control your Android phone through a Cloudflare Worker that you deploy yourself. There is no central service. Everything can be set up from a browser and a phone.
 
-## Make your own copy
+## How it works
 
-**1. Fork.** Click **Fork** at the top of this page, then **Create fork**.
+```
+AI client  --MCP over HTTPS-->  your Worker  <--WebSocket (opened by the phone)--  Freefall app  -->  Android
+```
 
-**2. Deploy the server.** At [dash.cloudflare.com](https://dash.cloudflare.com) (free plan), open **Workers & Pages**, choose **Create**, import a repository and pick your fork. Keep the project name `freefall`, leave the root directory empty, and deploy.
+- The Worker (`worker/src/index.ts`) serves the pairing page and the MCP endpoint.
+- A Durable Object named `Device` (SQLite-backed) stores the pairing code and a hash of the device token, and holds the phone's WebSocket. No D1 database is used.
+- The app dials out, so your phone needs no open ports or local network access.
+- Tool definitions and message types live in `shared/protocol.ts`.
 
-**3. Add two secrets.** Open the Worker, then **Settings** > **Variables and Secrets**. Add both as type **Secret**, each a different random text of 16+ letters and numbers:
+## Setup
 
-- `ADMIN_SECRET`: password for the pairing page
-- `MCP_SECRET`: key for your AI client
+Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Screenshots need Android 11+.
 
-**4. Build the app.** In your fork, open the **Actions** tab and enable workflows. Choose **Build APK**, then **Run workflow**. Wait until it turns green.
+1. **Fork** this repository.
+2. **Deploy.** In the [Cloudflare dashboard](https://dash.cloudflare.com), open Workers & Pages, choose Create, import your fork, name it `freefall`, leave the root directory empty and deploy.
+3. **Add secrets** under the Worker's Settings > Variables and Secrets, both of type Secret, different, and at least 16 characters (letters and numbers):
+   - `ADMIN_SECRET`: password for the pairing page
+   - `MCP_SECRET`: key for your AI client
+4. **Build the app.** In your fork's Actions tab, enable workflows, choose Build APK and Run workflow.
+5. **Install** `freefall.apk` from your fork's Releases page.
+6. **Pair.** Open your Worker's address, get a code, then enter the Worker URL (no path) and the code in the app. Allow notifications.
+7. **Screen control (optional).** In Capabilities, tap Turn on screen control and enable the accessibility service. If it is greyed out, open the app's system info page, then the menu, then Allow restricted settings.
+8. **Connect your AI** with Streamable HTTP, no OAuth:
+   `https://freefall.YOURNAME.workers.dev/mcp/YOUR_MCP_SECRET`
+   Clients that can send headers may use `/mcp` with `Authorization: Bearer YOUR_MCP_SECRET`.
 
-**5. Install.** On your phone, open your fork's **Releases** page and download `freefall.apk`. Allow installs from your browser when asked.
+## Tools
 
-**6. Pair.** Open your Worker's address, enter `ADMIN_SECRET` and get a code. In the app, enter the Worker address (nothing after `.workers.dev`) and the code. Allow notifications.
+| Tool | Arguments (all strings) | What it does |
+|---|---|---|
+| `connection_status` | none | Whether the phone is connected |
+| `device_info` | none | Manufacturer, model, Android version |
+| `battery_info` | none | Level and charging state |
+| `storage_info` | none | Free and total bytes |
+| `network_info` | none | Online and Wi-Fi state |
+| `list_apps` | none | Launchable apps and package names |
+| `launch_app` | `package` | Open an app |
+| `open_url` | `url` | Open an http or https link |
+| `screenshot` | none | JPEG of the screen |
+| `screen_read` | none | Up to 200 accessibility elements with positions |
+| `tap` | `x`, `y` | Tap a point |
+| `swipe` | `x1`, `y1`, `x2`, `y2` | Swipe for 400 ms |
+| `press_button` | `button`: `back`, `home`, `recents` | System navigation |
 
-**7. Connect your AI.** Add a custom connector with the URL `https://freefall.YOURNAME.workers.dev/mcp/YOUR_MCP_SECRET`. Keep it private.
+**Coordinates:** screenshots are scaled so the longest side is at most 1280 px. `screen_read`, `tap` and `swipe` use that same scale.
 
-## Good to know
+**Games:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot`.
 
-- In the Capabilities tab, set each action to Deny, Always ask or Always allow. All start on Always ask.
-- Updating the app: uninstall the old one first, then pair again (each build is signed differently).
-- Disconnecting often: set the app's battery usage to unrestricted.
+## Permissions
 
-## Status
+Every tool except `connection_status` is set in the app to **Deny**, **Always ask** (default) or **Always allow**. "Always ask" shows a notification that expires after 50 seconds.
 
-| Part | Status |
+Android permissions are separate and are never granted by these settings:
+
+- Notifications: approvals, and "tap to open" prompts when screen control is off and the app is in the background.
+- Accessibility service: screenshots, screen reading, taps, swipes and navigation.
+
+## Protocol (version 1)
+
+- `POST /pair` with `{"code":"12345678"}` returns `{"token","protocolVersion"}`.
+- `GET /ws` with `Authorization: Bearer <token>` upgrades to a WebSocket.
+- Command: `{type:"command", id, operation, args, capability, timestamp, protocolVersion}`
+- Result: `{type:"result", id, ok, data}` or `{type:"result", id, ok:false, error:{code, message}}`
+
+The Worker waits 60 seconds and never retries. The app ignores command ids it has already seen while its service is running.
+
+## Security
+
+- Pairing codes are 8 digits, single use, expire in 5 minutes and lock after 5 wrong tries.
+- The Worker stores only a SHA-256 hash of the device token. The app encrypts the token with an Android Keystore key.
+- One phone per Worker. Pairing again replaces the old one, and the pairing page can remove it.
+- Anyone with your MCP URL can use whatever you set to Always allow. Keep it private.
+- Screenshots and screen text go to your AI provider and may include private information. Text on screen could also try to mislead the AI, so be careful with Always allow.
+- There is no rate limit on password guesses, so use long random secrets.
+
+## Troubleshooting
+
+| Problem | Fix |
 |---|---|
-| Server, MCP endpoint, pairing | implemented |
-| Android app | implemented, not yet tested on a phone |
-| Device info, apps, web links | implemented, not yet tested on a phone |
-| Screen reading, taps, swipes, cursor | implemented, not yet tested on a phone |
-| Files, typing, notification reading | planned |
+| Error 1101 or `wrong_address` | Use the `/mcp/YOUR_MCP_SECRET` URL, and redeploy the latest code |
+| `device_offline` | Press Connect in the app, set battery usage to unrestricted |
+| `accessibility_not_enabled` | Turn screen control on again |
+| New tools missing | Reconnect the connector in your AI client |
+| Cannot update the app | Uninstall first, then pair again (each build has a new signing key) |
 
-Technical details: [docs/protocol.md](docs/protocol.md).
+## Not built yet
+
+File access, typing text, reading notifications, a chat box back to the AI, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
+
+Screenshots and cursor gliding are new and have not been confirmed on a phone yet.
