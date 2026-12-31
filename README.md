@@ -55,6 +55,10 @@ Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Scree
 
 **Games:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot`.
 
+## Floating bar
+
+With screen control on, a draggable, minimizable bar lets you type or dictate messages, edit custom instructions and stop the AI. Messages are delivered with the result of the AI's next action, so an idle AI will not see them until you prompt it again. Stop refuses further actions until you resume or send a new message. It does not end the AI's chat.
+
 ## Permissions
 
 Every tool except `connection_status` is set in the app to **Deny**, **Always ask** (default) or **Always allow**. "Always ask" shows a notification that expires after 50 seconds.
@@ -94,6 +98,6 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 
 ## Not built yet
 
-File access, reading notifications, a chat box back to the AI, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
+File access, reading notifications, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
 
 Screenshots and cursor gliding are new and have not been confirmed on a phone yet.

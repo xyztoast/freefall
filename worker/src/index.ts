@@ -6,7 +6,7 @@ interface Env {
   ADMIN_SECRET?: string;
   MCP_SECRET?: string;
 }
-type Outcome = { ok: boolean; data?: unknown; error?: { code: string; message: string } };
+type Outcome = { notes?: string; ok: boolean; data?: unknown; error?: { code: string; message: string } };
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const bearer = (req: Request) => req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
@@ -91,13 +91,14 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
   if (tool.name === "open_url" && !/^https?:\/\//i.test(args.url)) return fail(-32602, "URL must be http or https");
   const out = (await device.run(tool.name, tool.capability, args)) as Outcome;
   const shot = out.data as { image?: string; width?: number; height?: number } | undefined;
-  if (out.ok && shot?.image) {
-    return reply({ content: [
-      { type: "image", data: shot.image, mimeType: "image/jpeg" },
-      { type: "text", text: `Screenshot is ${shot.width}x${shot.height}. Use these pixel positions for tap and swipe.` },
-    ] });
-  }
-  return reply({ content: [{ type: "text", text: JSON.stringify(out.ok ? out.data : out.error) }], isError: !out.ok });
+  const content: object[] = out.ok && shot?.image
+    ? [
+        { type: "image", data: shot.image, mimeType: "image/jpeg" },
+        { type: "text", text: `Screenshot is ${shot.width}x${shot.height}. Use these pixel positions for tap and swipe.` },
+      ]
+    : [{ type: "text", text: JSON.stringify(out.ok ? out.data : out.error) }];
+  if (out.notes) content.push({ type: "text", text: out.notes });
+  return reply({ content, isError: !out.ok });
 }
 
 // One Durable Object holds the pairing code, the device token hash and the phone's WebSocket.
@@ -169,7 +170,7 @@ export class Device extends DurableObject<Env> {
     let r: Result;
     try { r = JSON.parse(message); } catch { return; }
     if (r?.type !== "result") return;
-    this.pending.get(r.id)?.({ ok: r.ok, data: r.data, error: r.error });
+    this.pending.get(r.id)?.({ notes: (r as Result & { notes?: string }).notes, ok: r.ok, data: r.data, error: r.error });
     this.pending.delete(r.id);
   }
 }

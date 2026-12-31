@@ -71,7 +71,19 @@ fun record(c: Context, text: String) {
     State.version++
 }
 
+fun startLink(c: Context) {
+    try { c.startForegroundService(Intent(c, LinkService::class.java)) } catch (e: Exception) { State.status = "Open the app to connect" }
+}
+
+class BootReceiver : BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (prefs(context).getBoolean("wanted", false)) startLink(context)
+    }
+}
+
 class LinkService : Service() {
+    private var lastCommand = 0L
+    private var sentInstructions = ""
     private val client = OkHttpClient.Builder().pingInterval(30, TimeUnit.SECONDS).build()
     private val main = Handler(Looper.getMainLooper())
     private var socket: WebSocket? = null
@@ -135,6 +147,7 @@ class LinkService : Service() {
         val id = cmd.optString("id")
         if (cmd.optString("type") != "command" || id.isEmpty() || !seen.add(id)) return
         if (cmd.optInt("protocolVersion") != 1) return reply(cmd, false, "unsupported_version", false)
+        if (Chat.stopped) return reply(cmd, false, "stopped_by_user", false)
         awake.acquire(120000)
         val operation = cmd.optString("operation")
         if (operation !in ACTIONS) return reply(cmd, false, "unsupported", false)
@@ -167,6 +180,19 @@ class LinkService : Service() {
     private fun reply(cmd: JSONObject, ok: Boolean, value: Any, asked: Boolean) {
         val out = JSONObject().put("type", "result").put("id", cmd.getString("id")).put("ok", ok)
         if (ok) out.put("data", value) else out.put("error", JSONObject().put("code", value).put("message", value))
+        val extra = mutableListOf<String>()
+        val instructions = prefs(this).getString("instructions", "") ?: ""
+        if (instructions.isNotEmpty() && (instructions != sentInstructions || SystemClock.elapsedRealtime() - lastCommand > 600000)) {
+            extra.add("The user's custom instructions: $instructions")
+            sentInstructions = instructions
+        }
+        lastCommand = SystemClock.elapsedRealtime()
+        if (Chat.queue.isNotEmpty()) {
+            extra.add("New message from the user, typed on the phone: " + Chat.queue.joinToString("\n"))
+            Chat.queue.clear()
+            ScreenService.instance?.bar?.delivered()
+        }
+        if (extra.isNotEmpty()) out.put("notes", extra.joinToString("\n"))
         socket?.send(out.toString())
         record(this, "${cmd.optString("operation")}: ${if (ok) "done" else value}${if (asked) " (asked you)" else ""}")
     }

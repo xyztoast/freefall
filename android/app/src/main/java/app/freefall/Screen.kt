@@ -24,7 +24,8 @@ class ScreenService : AccessibilityService() {
 
     fun screenshot(done: (JSONObject?) -> Unit) {
         if (android.os.Build.VERSION.SDK_INT < 30) return done(null)
-        val wait = if (cursor == null) 0L else 100L
+        bar?.hide(900)
+        val wait = 120L
         removeCursor()
         android.os.Handler(mainLooper).postDelayed({
             takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
@@ -45,8 +46,13 @@ class ScreenService : AccessibilityService() {
 
     private val hide = Runnable { removeCursor() }
 
-    override fun onServiceConnected() { instance = this }
-    override fun onUnbind(intent: android.content.Intent?): Boolean { removeCursor(); instance = null; return false }
+    var bar: Bar? = null
+    override fun onServiceConnected() {
+        instance = this
+        bar = Bar(this).also { it.show() }
+        if (prefs(this).getBoolean("wanted", false)) startLink(this)
+    }
+    override fun onUnbind(intent: android.content.Intent?): Boolean { removeCursor(); bar?.remove(); bar = null; instance = null; return false }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
@@ -95,6 +101,7 @@ class ScreenService : AccessibilityService() {
 
     fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, millis: Long) {
         require(x1 >= 0 && y1 >= 0 && x2 >= 0 && y2 >= 0) { "bad_coordinates" }
+        bar?.hide(millis + 700)
         val f = factor()
         point(x2 * f, y2 * f)
         val path = Path().apply { moveTo(x1 * f, y1 * f); if (x1 != x2 || y1 != y2) lineTo(x2 * f, y2 * f) }

@@ -47,7 +47,7 @@ class MainActivity : ComponentActivity() {
                     check(it.isSuccessful) { "Code wrong or expired" }
                     Vault.save(this, JSONObject(it.body!!.string()).getString("token"))
                 }
-                prefs(this).edit().putString("url", url).apply()
+                prefs(this).edit().putString("url", url).putBoolean("wanted", true).apply()
                 runOnUiThread { stopService(link()); startForegroundService(link()) }
             } catch (e: Exception) { runOnUiThread { State.status = "Pairing failed: ${e.message}" } }
         }
@@ -74,8 +74,8 @@ class MainActivity : ComponentActivity() {
                         OutlinedTextField(url, { url = it }, label = { Text("Worker URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         OutlinedTextField(code, { code = it }, label = { Text("Pairing code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                         Button({ pair(url.trim().trimEnd('/'), code.trim()) }) { Text("Pair") }
-                        OutlinedButton({ startForegroundService(link()) }) { Text("Connect") }
-                        OutlinedButton({ stopService(link()) }) { Text("Disconnect") }
+                        OutlinedButton({ store.edit().putBoolean("wanted", true).apply(); startForegroundService(link()) }) { Text("Connect") }
+                        OutlinedButton({ store.edit().putBoolean("wanted", false).apply(); stopService(link()) }) { Text("Disconnect") }
                     }
                     1 -> {
                         Text("Choose what the AI can do.")
@@ -104,6 +104,18 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
                         Text("Notifications are needed for approvals and for opening things in the background.")
+                        var bar by remember { mutableStateOf(store.getBoolean("bar", true)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Floating bar (needs screen control)", Modifier.weight(1f))
+                            Switch(bar, {
+                                bar = it; store.edit().putBoolean("bar", it).apply()
+                                ScreenService.instance?.bar?.let { b -> if (it) b.show() else b.remove() }
+                            })
+                        }
+                        var instructions by remember { mutableStateOf(store.getString("instructions", "") ?: "") }
+                        OutlinedTextField(instructions, { instructions = it; store.edit().putString("instructions", it).apply() },
+                            label = { Text("Custom instructions") }, minLines = 3, modifier = Modifier.fillMaxWidth())
+                        OutlinedButton({ startActivity(Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) }) { Text("Battery settings") }
                         var size by remember { mutableIntStateOf(store.getInt("cursor_size", 28)) }
                         Text("Cursor size: $size")
                         Slider(size.toFloat(), { size = it.toInt(); store.edit().putInt("cursor_size", size).apply() }, valueRange = 12f..64f)
