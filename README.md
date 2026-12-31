@@ -133,3 +133,13 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 File access, reading notifications, showing which AI client made a request, and a server-side activity log or permission check (the app enforces permissions).
 
 Screenshots and cursor gliding are new and have not been confirmed on a phone yet.
+
+## Contributing and support
+
+- [Contributing guidelines](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
+- [Security policy](SECURITY.md)
+- [Support](SUPPORT.md)
+- [Changelog](CHANGELOG.md)
+
+For bugs, feature requests, and general questions, use [GitHub Issues](https://github.com/xyztoast/freefall/issues). Do not report security vulnerabilities there; use the private reporting process in [SECURITY.md](SECURITY.md).
