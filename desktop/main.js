@@ -270,7 +270,7 @@ function saveSettings(input) {
 }
 function createWindow() {
   mainWindow = new BrowserWindow({
-    width: 960, height: 720, minWidth: 500, minHeight: 560,
+    width: 480, height: 760, minWidth: 420, minHeight: 600,
     backgroundColor: "#000000", title: "Freefall", autoHideMenuBar: true,
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
