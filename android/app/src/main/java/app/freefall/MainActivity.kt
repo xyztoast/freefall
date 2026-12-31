@@ -39,7 +39,13 @@ class MainActivity : ComponentActivity() {
     private fun link() = Intent(this, LinkService::class.java)
 
     private fun checkFeatureUpdates() {
-        val url = prefs(this).getString("url", null)?.trimEnd('/') ?: return
+        val store = prefs(this)
+        val url = store.getString("url", null)?.trimEnd('/')?.takeIf { it.startsWith("https://") }
+        if (url == null) {
+            State.featureStatus = "Pair a Worker to check for updates"
+            return
+        }
+        State.featureStatus = "Checking…"
         thread {
             try {
                 val request = Request.Builder().url("$url/features").get().build()
@@ -47,19 +53,23 @@ class MainActivity : ComponentActivity() {
                     check(response.isSuccessful) { "Feature check failed (${response.code})" }
                     val manifest = JSONObject(response.body!!.string())
                     val version = manifest.getInt("version")
-                    val cached = prefs(this).getInt("feature_version", 0)
-                    prefs(this).edit()
+                    val cached = store.getInt("feature_version", 0)
+                    val status = if (version > cached) "New functionality downloaded" else "Up to date"
+                    store.edit()
                         .putString("feature_manifest", manifest.toString())
                         .putInt("feature_version", version)
-                        .putString("feature_status", if (version > cached) "New functionality downloaded" else "Up to date")
+                        .putString("feature_status", status)
                         .apply()
-                    runOnUiThread { State.featureStatus = if (version > cached) "New functionality downloaded" else "Up to date" }
+                    runOnUiThread { State.featureStatus = status }
                 }
             } catch (e: Exception) {
-                if (prefs(this).getString("feature_manifest", null) == null) {
-                    prefs(this).edit().putString("feature_status", "Could not check for updates").apply()
-                    runOnUiThread { State.featureStatus = "Could not check for updates" }
+                val status = if (store.getString("feature_manifest", null) != null) {
+                    "Update check failed; saved manifest retained"
+                } else {
+                    "Could not check for updates"
                 }
+                store.edit().putString("feature_status", status).apply()
+                runOnUiThread { State.featureStatus = status }
             }
         }
     }
