@@ -2,3 +2,5 @@ node_modules/
 .wrangler/
 .dev.vars
 package-lock.json
+.github/FUNDING.yml
+FUNDING.yml
