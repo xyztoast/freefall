@@ -1,4 +1,4 @@
-// Protocol between the Worker and the Android app. See docs/protocol.md
+// Protocol between the Worker and connected Freefall clients.
 export const PROTOCOL_VERSION = 1;
 
 export interface Command {
@@ -30,18 +30,35 @@ function tool(name: string, capability: string, description: string, props: Reco
 const str = (description: string) => ({ type: "string", description });
 
 export const TOOLS = [
-  tool("connection_status", "none", "Check if the Android phone is connected."),
+  // Android
+  tool("connection_status", "none", "Check whether the Android device is connected."),
   tool("device_info", "device_info", "Get model, manufacturer and Android version."),
   tool("battery_info", "device_info", "Get battery level and charging state."),
   tool("storage_info", "device_info", "Get free and total storage."),
   tool("network_info", "device_info", "Get network connectivity."),
   tool("list_apps", "apps", "List installed apps Android allows Freefall to see."),
-  tool("launch_app", "apps", "Open an installed app.", { package: str("Android package name") }),
-  tool("open_url", "web", "Open a web link in the phone's browser.", { url: str("http or https URL") }),
-  tool("screenshot", "screen", "See the screen as an image. Use this for games and whenever screen_read finds nothing."),
-  tool("screen_read", "screen", "List text and buttons on the phone screen with their pixel positions. Call before tapping."),
-  tool("tap", "screen", "Tap a point on the screen.", { x: str("pixels from left"), y: str("pixels from top") }),
-  tool("swipe", "screen", "Swipe between two points.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
-  tool("type_text", "screen", "Type into the focused text field. Much faster than tapping keys. Tap the field first.", { text: str("text to type"), submit: str("yes to press enter or send afterwards, otherwise no") }),
-  tool("press_button", "screen", "Press a navigation button.", { button: str("back, home or recents") }),
+  tool("launch_app", "apps", "Open an installed Android app.", { package: str("Android package name") }),
+  tool("open_url", "web", "Open a web link on the Android device.", { url: str("http or https URL") }),
+  tool("screenshot", "screen", "See the Android screen as an image. Use this for games and whenever screen_read finds nothing."),
+  tool("screen_read", "screen", "List text and buttons on the Android screen with their pixel positions. Call before tapping."),
+  tool("tap", "screen", "Tap a point on the Android screen.", { x: str("pixels from left"), y: str("pixels from top") }),
+  tool("swipe", "screen", "Swipe between two points on the Android screen.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
+  tool("type_text", "screen", "Type into the focused Android text field. Tap the field first.", { text: str("text to type"), submit: str("yes to press enter or send afterwards, otherwise no") }),
+  tool("press_button", "screen", "Press an Android navigation button.", { button: str("back, home or recents") }),
+
+  // Windows desktop. Separate names keep existing Android MCP clients compatible.
+  tool("windows_connection_status", "none", "Check whether the Windows computer is connected."),
+  tool("windows_device_info", "device_info", "Get Windows computer and operating system information."),
+  tool("windows_battery_info", "device_info", "Get laptop battery level and charging state, when available."),
+  tool("windows_storage_info", "device_info", "Get local drive free and total storage."),
+  tool("windows_network_info", "device_info", "Get Windows network connectivity information."),
+  tool("windows_list_apps", "apps", "List apps available from the Windows Start menu."),
+  tool("windows_launch_app", "apps", "Open an app returned by windows_list_apps.", { appId: str("Exact AppID returned by windows_list_apps") }),
+  tool("windows_open_url", "web", "Open an http or https link in the Windows default browser.", { url: str("http or https URL") }),
+  tool("windows_screenshot", "screen", "See the Windows desktop as an image. Coordinates use the returned screenshot dimensions."),
+  tool("windows_screen_read", "screen", "Read visible Windows UI text and controls with their pixel positions. Call before clicking."),
+  tool("windows_tap", "screen", "Click a point on the Windows desktop.", { x: str("pixels from left"), y: str("pixels from top") }),
+  tool("windows_swipe", "screen", "Drag from one point to another on the Windows desktop.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
+  tool("windows_type_text", "screen", "Type into the focused Windows field. Click the field first.", { text: str("text to type"), submit: str("yes to press enter afterwards, otherwise no") }),
+  tool("windows_press_button", "screen", "Press a common Windows navigation key or shortcut.", { button: str("escape, enter, tab, alt+tab, ctrl+tab, ctrl+l, backspace, delete, home, end, up, down, left, right or win+d") }),
 ];

@@ -89,6 +89,14 @@ Clients that can send headers may instead use `/mcp` with `Authorization: Bearer
 
 **Games:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot`.
 
+## Windows desktop client
+
+Freefall also includes a Windows desktop client. Android and Windows can stay connected to the same Worker at the same time. The Windows MCP tools use the `windows_` prefix, so existing Android tools and clients remain unchanged.
+
+The desktop client can report Windows device, battery, storage and network information; list and launch Start menu apps; open web links; take screenshots; read visible UI text; click, drag, type text and press common navigation keys. It uses Windows UI Automation and built-in Windows input APIs.
+
+To get the installer or portable EXE, open the repository's **Actions** tab and download the `freefall-windows` artifact from the latest **Build Windows desktop app** run. Pair it using the same Worker URL and a fresh pairing code. The Windows app has its own capability switches and asks for approval by default.
+
 ## Floating bar
 
 With screen control on, a draggable, minimizable bar lets you type or dictate messages, edit custom instructions and stop the AI. Messages are delivered with the result of the AI's next action, so an idle AI will not see them until you prompt it again. Stop refuses further actions until you resume or send a new message. It does not end the AI's chat.
@@ -115,7 +123,7 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 
 - Pairing codes are 8 digits, single use, expire in 5 minutes and lock after 5 wrong tries.
 - The Worker stores only a SHA-256 hash of the device token. The app encrypts the token with an Android Keystore key.
-- One phone per Worker. Pairing again replaces the old one, and the pairing page can remove it.
+- One Android device and one Windows computer can connect to the same Worker. Each platform has its own pairing token and WebSocket; pairing again replaces only the same platform. The pairing page can remove the Android device.
 - Anyone with your MCP URL can use whatever you set to Always allow. Keep it private.
 - Screenshots and screen text go to your AI provider and may include private information. Text on screen could also try to mislead the AI, so be careful with Always allow.
 - There is no rate limit on password guesses, so use long random secrets.

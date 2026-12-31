@@ -1,0 +1,29 @@
+:root{color-scheme:dark;--bg:#000000;--surface:#111318;--text:#e2e2e9;--muted:#c4c6d0;--outline:#8e9099;--line:#44474e;--accent:#aac7ff;--on-accent:#0a305f;--switch-track:#33353a}
+*{box-sizing:border-box}html,body{min-height:100%}body{margin:0;background:var(--bg);color:var(--text);font:14px/1.45 Roboto,"Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+#app{width:min(100%,820px);min-height:100vh;margin:0 auto;background:var(--surface);padding-bottom:36px}
+nav{display:flex;overflow-x:auto;border-bottom:1px solid var(--line);scrollbar-width:none}nav::-webkit-scrollbar{display:none}
+.tab{flex:0 0 auto;appearance:none;border:0;border-bottom:3px solid transparent;margin:0;padding:14px 20px 12px;background:none;color:var(--muted);font:500 14px Roboto,"Segoe UI",system-ui,sans-serif;cursor:pointer;transition:color 180ms ease,border-color 220ms ease}
+.tab[aria-pressed=true]{color:var(--accent);border-bottom-color:var(--accent)}
+.tab:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.page{display:grid;gap:12px;padding:22px 24px;animation:page-in 220ms cubic-bezier(.2,.7,.2,1) both}.page[hidden]{display:none}
+@keyframes page-in{from{opacity:0;transform:translateY(7px)}to{opacity:1;transform:translateY(0)}}
+h2{margin:0;font-size:22px;font-weight:400;letter-spacing:0}p{margin:0}.muted,small{color:var(--muted)}small{display:block;margin-top:2px;font-size:12px}
+input:not([type=checkbox]),textarea{width:100%;background:transparent;border:1px solid var(--outline);border-radius:4px;color:var(--text);font:16px Roboto,"Segoe UI",system-ui,sans-serif;padding:14px 16px;transition:border-color 160ms ease,box-shadow 160ms ease}
+input:not([type=checkbox]){min-height:52px}textarea{resize:vertical;min-height:112px;line-height:1.5}
+input:not([type=checkbox]):focus,textarea:focus{outline:none;border-color:var(--accent);box-shadow:0 0 0 1px var(--accent)}
+input::placeholder,textarea::placeholder{color:#92949d;opacity:1}
+.actions{display:flex;flex-wrap:wrap;gap:8px}
+.b{justify-self:start;min-height:40px;border-radius:20px;border:1px solid var(--outline);background:none;color:var(--accent);font:500 14px Roboto,"Segoe UI",system-ui,sans-serif;padding:0 24px;cursor:pointer;transition:background 150ms ease,color 150ms ease,border-color 150ms ease,transform 100ms ease}
+.b:hover{background:#252a35}.b:active{transform:scale(.97)}.b:disabled{opacity:.55;cursor:wait}
+.fill{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}.fill:hover{background:#c2d6ff;border-color:#c2d6ff}
+.message{min-height:20px;color:var(--accent);font-size:13px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:20px;min-height:56px;cursor:pointer}.row>span{min-width:0}
+.field-label{color:var(--muted);font-size:12px;margin-bottom:-6px}
+.switch{appearance:none;-webkit-appearance:none;flex:0 0 auto;position:relative;width:52px;height:32px;margin:0;border-radius:16px;border:2px solid var(--outline);background:var(--switch-track);cursor:pointer;transition:background 180ms ease,border-color 180ms ease}
+.switch::after{content:"";position:absolute;width:16px;height:16px;border-radius:50%;background:var(--outline);top:6px;left:6px;transition:width 180ms cubic-bezier(.2,.7,.2,1),height 180ms cubic-bezier(.2,.7,.2,1),top 180ms cubic-bezier(.2,.7,.2,1),left 180ms cubic-bezier(.2,.7,.2,1),background 180ms ease}
+.switch:checked{background:var(--accent);border-color:var(--accent)}.switch:checked::after{width:24px;height:24px;top:2px;left:22px;background:var(--on-accent)}
+hr{width:100%;border:0;border-top:1px solid var(--line);margin:0}.activity-list{display:grid}
+.activity-entry{display:grid;grid-template-columns:minmax(140px,1fr) auto;gap:12px;padding:13px 0;border-bottom:1px solid var(--line)}.activity-entry:last-child{border-bottom:0}
+.activity-time{color:var(--muted);font-size:12px;white-space:nowrap}
+@media(max-width:560px){.page{padding:18px 16px}.tab{padding-inline:15px}.activity-entry{grid-template-columns:1fr;gap:3px}.activity-time{white-space:normal}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important}}

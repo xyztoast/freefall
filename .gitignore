@@ -4,3 +4,4 @@ node_modules/
 package-lock.json
 .github/FUNDING.yml
 FUNDING.yml
+desktop/dist/

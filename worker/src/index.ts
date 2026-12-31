@@ -10,6 +10,7 @@ type Outcome = { notes?: string; ok: boolean; data?: unknown; error?: { code: st
 
 const json = (body: unknown, status = 200) => Response.json(body, { status });
 const bearer = (req: Request) => req.headers.get("authorization")?.replace(/^Bearer /, "") ?? "";
+const validPlatform = (value: unknown): value is "android" | "windows" => value === "android" || value === "windows";
 
 async function hash(text: string): Promise<string> {
   const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
@@ -36,15 +37,17 @@ export default {
         return page("Wrong password, or ADMIN_SECRET is not set (16+ characters).", 401);
       }
       if (form.get("action") === "revoke") {
-        await device.revoke();
-        return page("Phone removed. Pair again to reconnect.");
+        await device.revoke("android");
+        return page("Android device removed. Pair again to reconnect.");
       }
       return page(`Pairing code: ${await device.newCode()} (works once, expires in 5 minutes)`);
     }
 
     if (url.pathname === "/pair" && req.method === "POST") {
-      const body = (await req.json().catch(() => null)) as { code?: unknown } | null;
-      const token = typeof body?.code === "string" ? await device.pair(body.code) : null;
+      const body = (await req.json().catch(() => null)) as { code?: unknown; platform?: unknown } | null;
+      const platform = body?.platform === undefined ? "android" : body.platform;
+      if (!validPlatform(platform)) return json({ error: "invalid_platform" }, 400);
+      const token = typeof body?.code === "string" ? await device.pair(body.code, platform) : null;
       return token ? json({ token, protocolVersion: PROTOCOL_VERSION }) : json({ error: "invalid_or_expired_code" }, 401);
     }
 
@@ -74,7 +77,7 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
     return reply({
       protocolVersion: known.includes(wanted) ? wanted : known[0],
       capabilities: { tools: {} },
-      serverInfo: { name: "freefall", version: "0.1.0" },
+      serverInfo: { name: "freefall", version: "0.2.0" },
     });
   }
   if (msg.method === "ping") return reply({});
@@ -88,8 +91,11 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
   if (Object.keys(args).some((k) => !keys.includes(k)) || keys.some((k) => typeof args[k] !== "string")) {
     return fail(-32602, "Invalid arguments");
   }
-  if (tool.name === "open_url" && !/^https?:\/\//i.test(args.url)) return fail(-32602, "URL must be http or https");
-  const out = (await device.run(tool.name, tool.capability, args)) as Outcome;
+  if ((tool.name === "open_url" || tool.name === "windows_open_url") && !/^https?:\/\//i.test(args.url)) {
+    return fail(-32602, "URL must be http or https");
+  }
+  const platform = tool.name.startsWith("windows_") ? "windows" : "android";
+  const out = (await device.run(tool.name, tool.capability, args, platform)) as Outcome;
   const shot = out.data as { image?: string; width?: number; height?: number } | undefined;
   const content: object[] = out.ok && shot?.image
     ? [
@@ -101,9 +107,19 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
   return reply({ content, isError: !out.ok });
 }
 
-// One Durable Object holds the pairing code, the device token hash and the phone's WebSocket.
+// Android and Windows each keep an independent pairing token and WebSocket.
+// The legacy tokenHash key is still accepted for already-paired Android clients.
 export class Device extends DurableObject<Env> {
-  private pending = new Map<string, (r: Outcome) => void>();
+  private pending = new Map<string, { platform: "android" | "windows"; finish: (r: Outcome) => void }>();
+
+  private tokenKey(platform: "android" | "windows") { return `tokenHash:${platform}`; }
+
+  private socketPlatform(ws: WebSocket): "android" | "windows" {
+    try {
+      const attachment = ws.deserializeAttachment() as { platform?: string } | null;
+      return attachment?.platform === "windows" ? "windows" : "android";
+    } catch { return "android"; }
+  }
 
   async newCode(): Promise<string> {
     const n = crypto.getRandomValues(new Uint32Array(1))[0] % 100_000_000;
@@ -112,7 +128,7 @@ export class Device extends DurableObject<Env> {
     return code;
   }
 
-  async pair(code: string): Promise<string | null> {
+  async pair(code: string, platform: "android" | "windows" = "android"): Promise<string | null> {
     const p = await this.ctx.storage.get<{ code: string; expires: number; tries: number }>("pairing");
     if (!p || Date.now() > p.expires || p.tries >= 5) return null;
     if (p.code !== code) {
@@ -120,57 +136,73 @@ export class Device extends DurableObject<Env> {
       return null;
     }
     await this.ctx.storage.delete("pairing");
-    this.closeSockets("replaced");
+    this.closeSockets("replaced", platform);
     const token = crypto.randomUUID() + crypto.randomUUID();
-    await this.ctx.storage.put("tokenHash", await hash(token));
+    await this.ctx.storage.put(this.tokenKey(platform), await hash(token));
+    if (platform === "android") await this.ctx.storage.delete("tokenHash");
     return token;
   }
 
-  async revoke() {
-    await this.ctx.storage.delete(["tokenHash", "pairing"]);
-    this.closeSockets("revoked");
+  async revoke(platform: "android" | "windows" = "android") {
+    await this.ctx.storage.delete(this.tokenKey(platform));
+    if (platform === "android") await this.ctx.storage.delete("tokenHash");
+    await this.ctx.storage.delete("pairing");
+    this.closeSockets("revoked", platform);
   }
 
-  private closeSockets(reason: string) {
-    for (const ws of this.ctx.getWebSockets()) ws.close(4001, reason);
+  private closeSockets(reason: string, platform?: "android" | "windows") {
+    for (const ws of this.ctx.getWebSockets()) {
+      if (!platform || this.socketPlatform(ws) === platform) ws.close(4001, reason);
+    }
   }
 
   async fetch(req: Request): Promise<Response> {
-    const stored = await this.ctx.storage.get<string>("tokenHash");
+    const url = new URL(req.url);
+    const platform = url.searchParams.get("platform") ?? "android";
+    if (!validPlatform(platform)) return json({ error: "invalid_platform" }, 400);
+    const stored = await this.ctx.storage.get<string>(this.tokenKey(platform))
+      ?? (platform === "android" ? await this.ctx.storage.get<string>("tokenHash") : undefined);
     if (!stored || (await hash(bearer(req))) !== stored) return json({ error: "unauthorized" }, 401);
     if (req.headers.get("upgrade") !== "websocket") return json({ error: "expected_websocket" }, 426);
-    this.closeSockets("replaced");
+    this.closeSockets("replaced", platform);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
+    server.serializeAttachment({ platform });
     return new Response(null, { status: 101, webSocket: client });
   }
 
-  // Never retries: a command is sent at most once, so it cannot run twice.
-  async run(operation: string, capability: string, args: Record<string, unknown>): Promise<Outcome> {
-    const ws = this.ctx.getWebSockets().find((s) => s.readyState === WebSocket.OPEN);
-    if (operation === "connection_status") return { ok: true, data: { connected: !!ws } };
-    if (!ws) return { ok: false, error: { code: "device_offline", message: "The phone is not connected." } };
+  // Commands are routed to the matching client and are never retried.
+  async run(operation: string, capability: string, args: Record<string, unknown>, platform: "android" | "windows" = "android"): Promise<Outcome> {
+    const ws = this.ctx.getWebSockets().find((s) => s.readyState === WebSocket.OPEN && this.socketPlatform(s) === platform);
+    if (operation === "connection_status" || operation === "windows_connection_status") {
+      return { ok: true, data: { connected: !!ws, platform } };
+    }
+    if (!ws) return { ok: false, error: { code: "device_offline", message: `The ${platform} device is not connected.` } };
     const command: Command = {
       type: "command", id: crypto.randomUUID(), operation, args, capability,
       timestamp: Date.now(), protocolVersion: PROTOCOL_VERSION,
     };
     return new Promise((resolve) => {
-      // 60 seconds leaves time for the user to approve on the phone.
       const timer = setTimeout(() => {
         this.pending.delete(command.id);
         resolve({ ok: false, error: { code: "timeout", message: "No answer. The action may or may not have run." } });
       }, 60_000);
-      this.pending.set(command.id, (r) => { clearTimeout(timer); resolve(r); });
+      this.pending.set(command.id, {
+        platform,
+        finish: (r) => { clearTimeout(timer); resolve(r); },
+      });
       ws.send(JSON.stringify(command));
     });
   }
 
-  webSocketMessage(_ws: WebSocket, message: string | ArrayBuffer) {
+  webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
     if (typeof message !== "string") return;
     let r: Result;
     try { r = JSON.parse(message); } catch { return; }
     if (r?.type !== "result") return;
-    this.pending.get(r.id)?.({ notes: (r as Result & { notes?: string }).notes, ok: r.ok, data: r.data, error: r.error });
+    const pending = this.pending.get(r.id);
+    if (!pending || pending.platform !== this.socketPlatform(ws)) return;
+    pending.finish({ notes: (r as Result & { notes?: string }).notes, ok: r.ok, data: r.data, error: r.error });
     this.pending.delete(r.id);
   }
 }
@@ -187,9 +219,9 @@ input{width:100%;background:transparent;color:var(--text);border:1px solid var(-
 button{border-radius:24px;border:1px solid var(--line);background:transparent;color:var(--accent);font-weight:500;padding:0 24px;margin:8px 0;cursor:pointer}
 button.primary{background:var(--accent);color:var(--on);border-color:transparent}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}output{display:block;margin-top:16px;font-size:20px}</style>
-<h1>Freefall</h1><p>Pair your phone with this Worker.</p>
+<h1>Freefall</h1><p>Pair a device with this Worker.</p>
 <form method="post"><label for="p">Admin password</label><input id="p" type="password" name="password" required>
-<button class="primary" name="action" value="code">Get pairing code</button><button name="action" value="revoke">Remove paired phone</button></form>
+<button class="primary" name="action" value="code">Get pairing code</button><button name="action" value="revoke">Remove paired Android device</button></form>
 <output>${safe}</output></html>`, {
     status,
     headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "x-frame-options": "DENY" },

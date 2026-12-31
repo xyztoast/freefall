@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:">
+  <title>Freefall</title>
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <main id="app">
+    <nav aria-label="Freefall sections">
+      <button class="tab" type="button" aria-pressed="true" data-tab="0">Connection</button>
+      <button class="tab" type="button" aria-pressed="false" data-tab="1">Capabilities</button>
+      <button class="tab" type="button" aria-pressed="false" data-tab="2">Activity</button>
+      <button class="tab" type="button" aria-pressed="false" data-tab="3">Settings</button>
+    </nav>
+    <section class="page" data-page="0">
+      <h2 id="status">Disconnected</h2>
+      <p class="muted" id="worker-label">This computer is not paired with a Worker.</p>
+      <input id="worker-url" type="url" placeholder="Worker URL" aria-label="Worker URL" autocomplete="url" spellcheck="false">
+      <input id="pairing-code" type="text" placeholder="Pairing code" aria-label="Pairing code" inputmode="numeric" maxlength="8" autocomplete="one-time-code">
+      <div class="actions">
+        <button class="b fill" id="pair">Pair</button>
+        <button class="b" id="connect">Connect</button>
+        <button class="b" id="disconnect">Disconnect</button>
+      </div>
+      <p class="message" id="message" role="status" aria-live="polite"></p>
+    </section>
+    <section class="page" data-page="1" hidden>
+      <p>Off means Freefall asks you each time.</p>
+      <label class="row">
+        <span>Device information<small id="permission-device_info">Off means Freefall asks you each time.</small></span>
+        <input type="checkbox" class="switch" data-capability="device_info" aria-label="Always allow device information">
+      </label>
+      <hr>
+      <label class="row">
+        <span>Apps<small id="permission-apps">Off means Freefall asks you each time.</small></span>
+        <input type="checkbox" class="switch" data-capability="apps" aria-label="Always allow app actions">
+      </label>
+      <hr>
+      <label class="row">
+        <span>Web links<small id="permission-web">Off means Freefall asks you each time.</small></span>
+        <input type="checkbox" class="switch" data-capability="web" aria-label="Always allow web links">
+      </label>
+      <hr>
+      <label class="row">
+        <span>Screen control<small id="permission-screen">Off means Freefall asks you each time.</small></span>
+        <input type="checkbox" class="switch" data-capability="screen" aria-label="Always allow screen control">
+      </label>
+    </section>
+    <section class="page" data-page="2" hidden>
+      <div id="activity-list" class="activity-list">
+        <p class="muted">No actions yet.</p>
+      </div>
+    </section>
+    <section class="page" data-page="3" hidden>
+      <label class="row">
+        <span>Connect on startup<small>Reconnect when Freefall opens.</small></span>
+        <input type="checkbox" class="switch" id="auto-connect" aria-label="Connect on startup">
+      </label>
+      <hr>
+      <label class="field-label" for="instructions">Custom instructions</label>
+      <textarea id="instructions" rows="4" placeholder="Optional instructions included with action results."></textarea>
+      <p class="muted">These instructions are sent to the connected AI client with action results.</p>
+      <button class="b" id="save-settings">Save settings</button>
+      <hr>
+      <p class="muted" id="settings-worker">No Worker paired.</p>
+      <button class="b" id="forget">Forget this Worker</button>
+      <p class="message" id="settings-message" role="status" aria-live="polite"></p>
+    </section>
+  </main>
+  <script src="./renderer.js"></script>
+</body>
+</html>
