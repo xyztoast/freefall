@@ -8,6 +8,15 @@ import android.view.*
 import android.view.accessibility.*
 import org.json.*
 
+fun screenBounds(context: android.content.Context): Rect {
+    val manager = context.getSystemService(WindowManager::class.java)
+    if (android.os.Build.VERSION.SDK_INT >= 30) return manager.maximumWindowMetrics.bounds
+    val metrics = android.util.DisplayMetrics()
+    @Suppress("DEPRECATION")
+    manager.defaultDisplay.getRealMetrics(metrics)
+    return Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+}
+
 class ScreenService : AccessibilityService() {
     companion object { var instance: ScreenService? = null }
     private var cursor: View? = null
@@ -18,7 +27,7 @@ class ScreenService : AccessibilityService() {
 
     // Screenshots are shrunk, and every coordinate the AI sees or sends uses that smaller size.
     private fun factor(): Float {
-        val b = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        val b = screenBounds(this)
         return maxOf(1f, maxOf(b.width(), b.height()) / 1024f)
     }
 
