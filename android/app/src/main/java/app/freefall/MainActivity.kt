@@ -79,6 +79,7 @@ class MainActivity : ComponentActivity() {
                     }
                     1 -> {
                         Text("Choose what the AI can do.")
+                        OutlinedButton({ startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Turn on screen control") }
                         ACTIONS.forEach { (id, name) ->
                             var choice by remember { mutableStateOf(store.getString("perm_$id", "ask")) }
                             Text(name)
@@ -103,6 +104,17 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
                         Text("Notifications are needed for approvals and for opening things in the background.")
+                        var size by remember { mutableIntStateOf(store.getInt("cursor_size", 28)) }
+                        Text("Cursor size: $size")
+                        Slider(size.toFloat(), { size = it.toInt(); store.edit().putInt("cursor_size", size).apply() }, valueRange = 12f..64f)
+                        var color by remember { mutableStateOf(store.getString("cursor_color", "#AAC7FF")) }
+                        Text("Cursor color")
+                        listOf("#AAC7FF" to "Blue", "#FFFFFF" to "White", "#FF5252" to "Red", "#69F0AE" to "Green").forEach { (hex, name) ->
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                RadioButton(color == hex, { color = hex; store.edit().putString("cursor_color", hex).apply() })
+                                Text(name)
+                            }
+                        }
                         OutlinedButton({
                             stopService(link())
                             store.edit().clear().apply()

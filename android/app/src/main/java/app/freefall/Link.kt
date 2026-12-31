@@ -23,6 +23,10 @@ val ACTIONS = linkedMapOf(
     "list_apps" to "List installed apps",
     "launch_app" to "Open apps",
     "open_url" to "Open web links",
+    "screen_read" to "Read the screen",
+    "tap" to "Tap",
+    "swipe" to "Swipe",
+    "press_button" to "Back, home and recents",
 )
 
 object State {
@@ -160,6 +164,7 @@ class LinkService : Service() {
     // Android blocks background apps from opening screens, so offer a notification instead.
     private fun open(intent: Intent, label: String): JSONObject {
         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        ScreenService.instance?.let { it.startActivity(intent); return JSONObject().put("opened", true) }
         if (State.visible) { startActivity(intent); return JSONObject().put("opened", true) }
         check(notes.areNotificationsEnabled()) { "notifications_disabled" }
         notes.notify(label, 3, Notification.Builder(this, "ask").setSmallIcon(android.R.drawable.ic_menu_view)
@@ -170,7 +175,13 @@ class LinkService : Service() {
 
     private fun run(operation: String, args: JSONObject): JSONObject {
         val out = JSONObject()
+        fun screen() = checkNotNull(ScreenService.instance) { "accessibility_not_enabled" }
+        fun num(key: String) = args.getString(key).toFloat()
         return when (operation) {
+            "screen_read" -> screen().read()
+            "tap" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), 60); out.put("sent", true) }
+            "swipe" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), 400); out.put("sent", true) }
+            "press_button" -> { screen().press(args.getString("button")); out.put("sent", true) }
             "device_info" -> out.put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
             "battery_info" -> getSystemService(BatteryManager::class.java).let {
                 out.put("percent", it.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("charging", it.isCharging) }

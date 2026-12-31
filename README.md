@@ -36,6 +36,7 @@ Free, self-hosted Android control for AI assistants over MCP. You run your own c
 | Server, MCP endpoint, pairing | implemented |
 | Android app | implemented, not yet tested on a phone |
 | Device info, apps, web links | implemented, not yet tested on a phone |
-| Files, screen control, notification reading | planned |
+| Screen reading, taps, swipes, cursor | implemented, not yet tested on a phone |
+| Files, typing, notification reading | planned |
 
 Technical details: [docs/protocol.md](docs/protocol.md).
