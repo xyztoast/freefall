@@ -2,6 +2,8 @@
 
 chatgpt skydive. for free. for android. as an mcp.
 
+[![AllMCPs Verified](https://allmcps.com/api/badge/freefall)](https://allmcps.com/mcp/freefall?verify=f991f34a-de9c-40db-bcdf-9f8082112f2f)
+
 Freefall lets an MCP-compatible AI client see and control your Android phone through a Cloudflare Worker that you deploy yourself. There is no central service. Everything can be set up from a browser and a phone.
 
 ## How it works
