@@ -42,7 +42,15 @@ export const TOOLS = [
   tool("screenshot", "screen", "See the Android screen as an image. Use this for games and whenever screen_read finds nothing."),
   tool("screen_read", "screen", "List text and buttons on the Android screen with their pixel positions. Call before tapping."),
   tool("tap", "screen", "Tap a point on the Android screen.", { x: str("pixels from left"), y: str("pixels from top") }),
+  tool("hold", "screen", "Press and keep holding one point on the Android screen for up to 30 seconds.", {
+    x: str("pixels from left"), y: str("pixels from top"),
+    duration_ms: str("How long to hold, from 100 to 30000 milliseconds")
+  }),
   tool("swipe", "screen", "Swipe between two points on the Android screen.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
+  tool("drag", "screen", "Drag from one point to another on Android, keeping contact for up to 30 seconds.", {
+    x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y"),
+    duration_ms: str("How long the drag lasts, from 100 to 30000 milliseconds")
+  }),
   tool("type_text", "screen", "Type into the focused Android text field. Tap the field first.", { text: str("text to type"), submit: str("yes to press enter or send afterwards, otherwise no") }),
   tool("press_button", "screen", "Press an Android navigation button.", { button: str("back, home or recents") }),
 
