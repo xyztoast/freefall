@@ -27,6 +27,8 @@ val ACTIONS = linkedMapOf(
     "screen_read" to "Read the screen",
     "tap" to "Tap",
     "swipe" to "Swipe",
+    "hold" to "Hold a touch point",
+    "drag" to "Timed drag",
     "type_text" to "Type text",
     "press_button" to "Back, home and recents",
 )
@@ -219,6 +221,8 @@ class LinkService : Service() {
             "screen_read" -> screen().read()
             "tap" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), 60); out.put("sent", true) }
             "swipe" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), 400); out.put("sent", true) }
+            "hold" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), args.getString("duration_ms").toLong()); out.put("sent", true) }
+            "drag" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), args.getString("duration_ms").toLong()); out.put("sent", true) }
             "type_text" -> { screen().type(args.getString("text"), args.getString("submit") == "yes"); out.put("sent", true) }
             "press_button" -> { screen().press(args.getString("button")); out.put("sent", true) }
             "device_info" -> out.put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
