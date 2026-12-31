@@ -40,7 +40,7 @@ class Bar(private val context: Context) {
     private val windows = context.getSystemService(WindowManager::class.java)
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
-    private val screen get() = windows.maximumWindowMetrics.bounds
+    private val screen get() = screenBounds(context)
     private var root: View? = null
     private var input: EditText? = null
     private var draft = ""
