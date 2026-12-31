@@ -220,7 +220,7 @@ class LinkService : Service() {
         fun num(key: String) = args.getString(key).toFloat()
         return when (operation) {
             "screen_read" -> screen().read()
-            "tap" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), 60); out.put("sent", true) }
+            "tap" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), 100); out.put("sent", true) }
             "swipe" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), 400); out.put("sent", true) }
             "hold" -> { screen().gesture(num("x"), num("y"), num("x"), num("y"), args.getString("duration_ms").toLong()); out.put("sent", true) }
             "drag" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), args.getString("duration_ms").toLong()); out.put("sent", true) }
