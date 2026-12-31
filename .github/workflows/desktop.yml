@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
 
 jobs:
   windows:
@@ -35,3 +35,15 @@ jobs:
           path: desktop/dist/*.exe
           if-no-files-found: error
           retention-days: 30
+      - name: Publish GitHub release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: windows-build-${{ github.run_number }}
+          name: Freefall for Windows — build #${{ github.run_number }}
+          body: |
+            Automated Windows desktop build of Freefall.
+
+            Download the installer or portable executable from the assets below.
+          files: desktop/dist/*.exe
+          fail_on_unmatched_files: true
+          make_latest: true
