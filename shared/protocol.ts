@@ -61,4 +61,8 @@ export const TOOLS = [
   tool("windows_swipe", "screen", "Drag from one point to another on the Windows desktop.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),
   tool("windows_type_text", "screen", "Type into the focused Windows field. Click the field first.", { text: str("text to type"), submit: str("yes to press enter afterwards, otherwise no") }),
   tool("windows_press_button", "screen", "Press a common Windows navigation key or shortcut.", { button: str("escape, enter, tab, alt+tab, ctrl+tab, ctrl+l, backspace, delete, home, end, up, down, left, right or win+d") }),
+  tool("windows_key_press", "screen", "Hold one or more keys on the active Windows desktop, then release them automatically.", {
+    keys: str("Comma-separated key names, such as w,space or shift,left"),
+    duration_ms: str("How long to hold the keys, from 20 to 10000 milliseconds")
+  }),
 ];
