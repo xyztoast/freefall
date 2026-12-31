@@ -23,6 +23,7 @@ val ACTIONS = linkedMapOf(
     "list_apps" to "List installed apps",
     "launch_app" to "Open apps",
     "open_url" to "Open web links",
+    "screenshot" to "Take screenshots",
     "screen_read" to "Read the screen",
     "tap" to "Tap",
     "swipe" to "Swipe",
@@ -148,6 +149,10 @@ class LinkService : Service() {
 
     private fun finish(cmd: JSONObject, allowed: Boolean, asked: Boolean) {
         if (!allowed) return reply(cmd, false, "denied_by_user", asked)
+        if (cmd.optString("operation") == "screenshot") {
+            val service = ScreenService.instance ?: return reply(cmd, false, "accessibility_not_enabled", asked)
+            return service.screenshot { if (it == null) reply(cmd, false, "screenshot_failed", asked) else reply(cmd, true, it, asked) }
+        }
         try { reply(cmd, true, run(cmd.getString("operation"), cmd.getJSONObject("args")), asked) }
         catch (e: Exception) { reply(cmd, false, e.message ?: "failed", asked) }
     }

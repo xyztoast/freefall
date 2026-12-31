@@ -90,6 +90,13 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
   }
   if (tool.name === "open_url" && !/^https?:\/\//i.test(args.url)) return fail(-32602, "URL must be http or https");
   const out = (await device.run(tool.name, tool.capability, args)) as Outcome;
+  const shot = out.data as { image?: string; width?: number; height?: number } | undefined;
+  if (out.ok && shot?.image) {
+    return reply({ content: [
+      { type: "image", data: shot.image, mimeType: "image/jpeg" },
+      { type: "text", text: `Screenshot is ${shot.width}x${shot.height}. Use these pixel positions for tap and swipe.` },
+    ] });
+  }
   return reply({ content: [{ type: "text", text: JSON.stringify(out.ok ? out.data : out.error) }], isError: !out.ok });
 }
 

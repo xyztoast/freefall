@@ -38,6 +38,7 @@ export const TOOLS = [
   tool("list_apps", "apps", "List installed apps Android allows Freefall to see."),
   tool("launch_app", "apps", "Open an installed app.", { package: str("Android package name") }),
   tool("open_url", "web", "Open a web link in the phone's browser.", { url: str("http or https URL") }),
+  tool("screenshot", "screen", "See the screen as an image. Use this for games and whenever screen_read finds nothing."),
   tool("screen_read", "screen", "List text and buttons on the phone screen with their pixel positions. Call before tapping."),
   tool("tap", "screen", "Tap a point on the screen.", { x: str("pixels from left"), y: str("pixels from top") }),
   tool("swipe", "screen", "Swipe between two points.", { x1: str("start x"), y1: str("start y"), x2: str("end x"), y2: str("end y") }),

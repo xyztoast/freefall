@@ -11,6 +11,35 @@ import org.json.*
 class ScreenService : AccessibilityService() {
     companion object { var instance: ScreenService? = null }
     private var cursor: View? = null
+    private var lastX = -1f
+    private var lastY = -1f
+    private var glide: android.animation.ValueAnimator? = null
+
+    // Screenshots are shrunk, and every coordinate the AI sees or sends uses that smaller size.
+    private fun factor(): Float {
+        val b = getSystemService(WindowManager::class.java).maximumWindowMetrics.bounds
+        return maxOf(1f, maxOf(b.width(), b.height()) / 1280f)
+    }
+
+    fun screenshot(done: (JSONObject?) -> Unit) {
+        if (android.os.Build.VERSION.SDK_INT < 30) return done(null)
+        removeCursor()
+        android.os.Handler(mainLooper).postDelayed({
+            takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : TakeScreenshotCallback {
+                override fun onSuccess(shot: ScreenshotResult) {
+                    val full = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)!!.copy(Bitmap.Config.ARGB_8888, false)
+                    shot.hardwareBuffer.close()
+                    val f = factor()
+                    val small = Bitmap.createScaledBitmap(full, (full.width / f).toInt(), (full.height / f).toInt(), true)
+                    val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 70, it) }.toByteArray()
+                    done(JSONObject().put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                        .put("width", small.width).put("height", small.height))
+                }
+                override fun onFailure(code: Int) = done(null)
+            })
+        }, 400)
+    }
+
     private val hide = Runnable { removeCursor() }
 
     override fun onServiceConnected() { instance = this }
@@ -19,6 +48,7 @@ class ScreenService : AccessibilityService() {
     override fun onInterrupt() {}
 
     private fun removeCursor() {
+        glide?.cancel()
         cursor?.let { getSystemService(WindowManager::class.java).removeView(it) }
         cursor = null
     }
@@ -30,8 +60,12 @@ class ScreenService : AccessibilityService() {
                 WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT)
         params.gravity = Gravity.TOP or Gravity.LEFT
-        params.x = x.toInt() - size / 2
-        params.y = y.toInt() - size / 2
+        val fromX = if (lastX < 0) x else lastX
+        val fromY = if (lastY < 0) y else lastY
+        lastX = x
+        lastY = y
+        params.x = fromX.toInt() - size / 2
+        params.y = fromY.toInt() - size / 2
         params.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
         val windows = getSystemService(WindowManager::class.java)
         val view = cursor ?: View(this).also { windows.addView(it, params); cursor = it }
@@ -41,15 +75,27 @@ class ScreenService : AccessibilityService() {
             setStroke(4, Color.BLACK)
         }
         windows.updateViewLayout(view, params)
+        glide?.cancel()
+        glide = android.animation.ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 220
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                params.x = (fromX + (x - fromX) * t).toInt() - size / 2
+                params.y = (fromY + (y - fromY) * t).toInt() - size / 2
+                if (view.isAttachedToWindow) windows.updateViewLayout(view, params)
+            }
+            start()
+        }
         view.removeCallbacks(hide)
         view.postDelayed(hide, 4000)
     }
 
     fun gesture(x1: Float, y1: Float, x2: Float, y2: Float, millis: Long) {
         require(x1 >= 0 && y1 >= 0 && x2 >= 0 && y2 >= 0) { "bad_coordinates" }
-        point(x2, y2)
-        val path = Path().apply { moveTo(x1, y1); if (x1 != x2 || y1 != y2) lineTo(x2, y2) }
-        check(dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, millis)).build(), null, null)) { "gesture_failed" }
+        val f = factor()
+        point(x2 * f, y2 * f)
+        val path = Path().apply { moveTo(x1 * f, y1 * f); if (x1 != x2 || y1 != y2) lineTo(x2 * f, y2 * f) }
+        check(dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 230, millis)).build(), null, null)) { "gesture_failed" }
     }
 
     fun read(): JSONObject {
@@ -59,7 +105,7 @@ class ScreenService : AccessibilityService() {
             val label = if (node.isPassword) "password field" else (node.text ?: node.contentDescription)?.toString() ?: ""
             if (node.isVisibleToUser && (label.isNotEmpty() || node.isClickable)) {
                 val r = Rect().also { node.getBoundsInScreen(it) }
-                items.put(JSONObject().put("text", label).put("x", r.centerX()).put("y", r.centerY()).put("clickable", node.isClickable))
+                items.put(JSONObject().put("text", label).put("x", (r.centerX() / factor()).toInt()).put("y", (r.centerY() / factor()).toInt()).put("clickable", node.isClickable))
             }
             for (i in 0 until node.childCount) walk(node.getChild(i))
         }
