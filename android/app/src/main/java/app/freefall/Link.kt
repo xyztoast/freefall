@@ -35,6 +35,7 @@ val ACTIONS = linkedMapOf(
 
 object State {
     var status by mutableStateOf("Disconnected")
+    var featureStatus by mutableStateOf("Checking…")
     var version by mutableIntStateOf(0)
     var visible = false
 }
