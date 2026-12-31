@@ -126,7 +126,7 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
 // Android and Windows each keep an independent pairing token and WebSocket.
 // The legacy tokenHash key is still accepted for already-paired Android clients.
 export class Device extends DurableObject<Env> {
-  private pending = new Map<string, { platform: "android" | "windows"; socket: WebSocket; finish: (r: Outcome) => void }>();
+  private pending = new Map<string, { platform: "android" | "windows"; connectionId: string; finish: (r: Outcome) => void }>();
 
   private tokenKey(platform: "android" | "windows") { return `tokenHash:${platform}`; }
 
@@ -135,6 +135,13 @@ export class Device extends DurableObject<Env> {
       const attachment = ws.deserializeAttachment() as { platform?: string } | null;
       return attachment?.platform === "windows" ? "windows" : "android";
     } catch { return "android"; }
+  }
+
+  private socketConnectionId(ws: WebSocket): string {
+    try {
+      const attachment = ws.deserializeAttachment() as { connectionId?: string } | null;
+      return attachment?.connectionId ?? "legacy-connection";
+    } catch { return "legacy-connection"; }
   }
 
   async newCode(): Promise<string> {
@@ -183,7 +190,7 @@ export class Device extends DurableObject<Env> {
     this.closeSockets("replaced", platform);
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ platform });
+    server.serializeAttachment({ platform, connectionId: crypto.randomUUID() });
     return new Response(null, { status: 101, webSocket: client });
   }
 
@@ -205,7 +212,7 @@ export class Device extends DurableObject<Env> {
       }, 60_000);
       this.pending.set(command.id, {
         platform,
-        socket: ws,
+        connectionId: this.socketConnectionId(ws),
         finish: (r) => { clearTimeout(timer); resolve(r); },
       });
       try {
@@ -219,8 +226,9 @@ export class Device extends DurableObject<Env> {
   }
 
   private failPendingForSocket(ws: WebSocket, code: string, message: string) {
+    const connectionId = this.socketConnectionId(ws);
     for (const [id, pending] of this.pending) {
-      if (pending.socket !== ws) continue;
+      if (pending.connectionId !== connectionId) continue;
       pending.finish({ ok: false, error: { code, message } });
       this.pending.delete(id);
     }
@@ -240,7 +248,7 @@ export class Device extends DurableObject<Env> {
     try { r = JSON.parse(message); } catch { return; }
     if (r?.type !== "result") return;
     const pending = this.pending.get(r.id);
-    if (!pending || pending.socket !== ws || pending.platform !== this.socketPlatform(ws)) return;
+    if (!pending || pending.connectionId !== this.socketConnectionId(ws) || pending.platform !== this.socketPlatform(ws)) return;
     pending.finish({ notes: (r as Result & { notes?: string }).notes, ok: r.ok, data: r.data, error: r.error });
     this.pending.delete(r.id);
   }
