@@ -74,7 +74,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun pair(url: String, code: String) {
+    private fun pair(url: String, code: String, onPaired: () -> Unit) {
         if (!url.startsWith("https://")) { State.status = "Address must start with https://"; return }
         State.status = "Pairing"
         thread {
@@ -85,7 +85,11 @@ class MainActivity : ComponentActivity() {
                     Vault.save(this, JSONObject(it.body!!.string()).getString("token"))
                 }
                 prefs(this).edit().putString("url", url).putBoolean("wanted", true).apply()
-                runOnUiThread { stopService(link()); startForegroundService(link()) }
+                runOnUiThread {
+                    onPaired()
+                    stopService(link())
+                    startForegroundService(link())
+                }
             } catch (e: Exception) { runOnUiThread { State.status = "Pairing failed: ${e.message}" } }
         }
     }
@@ -97,6 +101,12 @@ class MainActivity : ComponentActivity() {
         val store = prefs(this)
         var url by remember { mutableStateOf(store.getString("url", "") ?: "") }
         var code by remember { mutableStateOf("") }
+        var paired by remember { mutableStateOf(Vault.load(this@MainActivity) != null) }
+        val capabilityChoices = remember {
+            mutableStateMapOf<String, String>().apply {
+                ACTIONS.forEach { (id, _) -> put(id, store.getString("perm_$id", "ask") ?: "ask") }
+            }
+        }
         Column(Modifier.safeDrawingPadding()) {
             ScrollableTabRow(selectedTabIndex = tab, edgePadding = 0.dp) {
                 listOf("Connection", "Capabilities", "Activity", "Settings").forEachIndexed { i, name ->
@@ -109,22 +119,49 @@ class MainActivity : ComponentActivity() {
                         Text(State.status, style = MaterialTheme.typography.titleLarge)
                         store.getString("url", null)?.let { Text("Worker: $it") }
                         OutlinedTextField(url, { url = it }, label = { Text("Worker URL") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        OutlinedTextField(code, { code = it }, label = { Text("Pairing code") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                        Button({ pair(url.trim().trimEnd('/'), code.trim()) }) { Text("Pair") }
+                        OutlinedTextField(
+                            code, { code = it.filter(Char::isDigit).take(8) },
+                            label = { Text("Pairing code") }, singleLine = true,
+                            enabled = !paired, modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = { pair(url.trim().trimEnd('/'), code.trim()) { paired = true; code = "" } },
+                            enabled = !paired && code.length == 8
+                        ) { Text(if (paired) "Already paired" else "Pair") }
                         OutlinedButton({ store.edit().putBoolean("wanted", true).apply(); startForegroundService(link()) }) { Text("Connect") }
                         OutlinedButton({ store.edit().putBoolean("wanted", false).apply(); stopService(link()) }) { Text("Disconnect") }
                     }
                     1 -> {
                         Text("Choose what the AI can do.")
                         OutlinedButton({ startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Turn on screen control") }
+                        Text("Set every capability to:")
+                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            listOf("deny" to "Deny", "ask" to "Always ask", "allow" to "Always allow").forEachIndexed { i, (value, label) ->
+                                SegmentedButton(
+                                    selected = ACTIONS.all { (id, _) -> capabilityChoices[id] == value },
+                                    onClick = {
+                                        ACTIONS.forEach { (id, _) -> capabilityChoices[id] = value }
+                                        store.edit().apply {
+                                            ACTIONS.forEach { (id, _) -> putString("perm_$id", value) }
+                                        }.apply()
+                                    },
+                                    shape = SegmentedButtonDefaults.itemShape(i, 3),
+                                    icon = {},
+                                ) { Text(label, maxLines = 1) }
+                            }
+                        }
+                        HorizontalDivider()
                         ACTIONS.forEach { (id, name) ->
-                            var choice by remember { mutableStateOf(store.getString("perm_$id", "ask")) }
+                            val choice = capabilityChoices[id] ?: "ask"
                             Text(name)
                             SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
                                 listOf("deny" to "Deny", "ask" to "Always ask", "allow" to "Always allow").forEachIndexed { i, (value, label) ->
                                     SegmentedButton(
                                         selected = choice == value,
-                                        onClick = { choice = value; store.edit().putString("perm_$id", value).apply() },
+                                        onClick = {
+                                            capabilityChoices[id] = value
+                                            store.edit().putString("perm_$id", value).apply()
+                                        },
                                         shape = SegmentedButtonDefaults.itemShape(i, 3),
                                         icon = {},
                                     ) { Text(label, maxLines = 1) }
@@ -170,6 +207,10 @@ class MainActivity : ComponentActivity() {
                             stopService(link())
                             store.edit().clear().apply()
                             url = ""
+                            code = ""
+                            paired = false
+                            capabilityChoices.clear()
+                            ACTIONS.forEach { (id, _) -> capabilityChoices[id] = "ask" }
                             State.status = "Disconnected"
                         }) { Text("Forget this Worker") }
                     }
