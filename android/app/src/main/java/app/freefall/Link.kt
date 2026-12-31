@@ -92,7 +92,7 @@ class LinkService : Service() {
     private var socket: WebSocket? = null
     private var stopped = false
     private var delay = 1000L
-    private val seen = HashSet<String>()
+    private val seen = LinkedHashSet<String>()
     private val waiting = HashMap<String, JSONObject>()
     private val retry = Runnable { connect() }
     private val notes by lazy { getSystemService(NotificationManager::class.java) }
@@ -117,7 +117,9 @@ class LinkService : Service() {
         if (id != null) {
             notes.cancel(id, 2)
             waiting.remove(id)?.let { finish(it, intent.action == "allow", true) }
-        } else if (socket == null) connect()
+        }
+        // A notification action can recreate this service after Android killed its process.
+        if (socket == null) connect()
         return START_STICKY
     }
 
@@ -149,6 +151,7 @@ class LinkService : Service() {
         val cmd = try { JSONObject(text) } catch (e: JSONException) { return }
         val id = cmd.optString("id")
         if (cmd.optString("type") != "command" || id.isEmpty() || !seen.add(id)) return
+        if (seen.size > 1024) seen.iterator().let { if (it.hasNext()) { it.next(); it.remove() } }
         if (cmd.optInt("protocolVersion") != 1) return reply(cmd, false, "unsupported_version", false)
         if (Chat.stopped) return reply(cmd, false, "stopped_by_user", false)
         awake.acquire(120000)
@@ -190,13 +193,16 @@ class LinkService : Service() {
             sentInstructions = instructions
         }
         lastCommand = SystemClock.elapsedRealtime()
-        if (Chat.queue.isNotEmpty()) {
-            extra.add("New message from the user, typed on the phone: " + Chat.queue.joinToString("\n"))
-            Chat.queue.clear()
-            ScreenService.instance?.bar?.delivered()
+        val queuedMessages = Chat.queue.toList()
+        if (queuedMessages.isNotEmpty()) {
+            extra.add("New message from the user, typed on the phone: " + queuedMessages.joinToString("\n"))
         }
         if (extra.isNotEmpty()) out.put("notes", extra.joinToString("\n"))
-        socket?.send(out.toString())
+        val sent = socket?.send(out.toString()) == true
+        if (sent && queuedMessages.isNotEmpty()) {
+            Chat.queue.removeAll(queuedMessages.toSet())
+            ScreenService.instance?.bar?.delivered()
+        }
         record(this, "${cmd.optString("operation")}: ${if (ok) "done" else value}${if (asked) " (asked you)" else ""}")
     }
 
