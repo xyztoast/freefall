@@ -43,6 +43,19 @@ Freefall has a Claude plugin marketplace. You still need to deploy your own Free
 
 The endpoint includes your `MCP_SECRET`. Keep it private; don't post it in issues, public repositories, screenshots, or chats.
 
+### Upload the plugin manually
+
+You can also download the packaged plugin and upload it directly to Claude:
+
+1. Download [freefall-claude-plugin.zip](https://github.com/xyztoast/freefall/raw/refs/heads/main/freefall-claude-plugin.zip).
+2. In Claude, open **Customize > Plugins > Add > Upload plugin**.
+3. Select the downloaded ZIP file.
+4. Complete the Freefall MCP endpoint setup when prompted.
+
+The ZIP is generated from the plugin files whenever they change on the `main` branch. If the download is temporarily unavailable just after a change, wait for the **Package Claude plugin** workflow to finish in the Actions tab.
+
+The endpoint includes your `MCP_SECRET`. Keep it private; don't post it in issues, public repositories, screenshots, or chats.
+
 ## Connect other MCP clients
 
 For an MCP-compatible client other than Claude, add Freefall as a Streamable HTTP server, with no OAuth:
