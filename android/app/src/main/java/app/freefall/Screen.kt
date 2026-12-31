@@ -39,13 +39,30 @@ class ScreenService : AccessibilityService() {
         android.os.Handler(mainLooper).postDelayed({
             takeScreenshot(Display.DEFAULT_DISPLAY, worker, object : TakeScreenshotCallback {
                 override fun onSuccess(shot: ScreenshotResult) {
-                    val full = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)!!.copy(Bitmap.Config.ARGB_8888, false)
-                    shot.hardwareBuffer.close()
-                    val f = factor()
-                    val small = Bitmap.createScaledBitmap(full, (full.width / f).toInt(), (full.height / f).toInt(), true)
-                    val bytes = java.io.ByteArrayOutputStream().also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
-                    val result = JSONObject().put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
-                        .put("width", small.width).put("height", small.height)
+                    val result = try {
+                        val full = Bitmap.wrapHardwareBuffer(shot.hardwareBuffer, shot.colorSpace)
+                            ?.copy(Bitmap.Config.ARGB_8888, false) ?: error("screenshot_failed")
+                        try {
+                            val f = factor()
+                            val width = maxOf(1, (full.width / f).toInt())
+                            val height = maxOf(1, (full.height / f).toInt())
+                            val small = Bitmap.createScaledBitmap(full, width, height, true)
+                            try {
+                                val bytes = java.io.ByteArrayOutputStream()
+                                    .also { small.compress(Bitmap.CompressFormat.JPEG, 60, it) }.toByteArray()
+                                JSONObject().put("image", android.util.Base64.encodeToString(bytes, android.util.Base64.NO_WRAP))
+                                    .put("width", small.width).put("height", small.height)
+                            } finally {
+                                if (small !== full) small.recycle()
+                            }
+                        } finally {
+                            full.recycle()
+                        }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        shot.hardwareBuffer.close()
+                    }
                     mainExecutor.execute { done(result) }
                 }
                 override fun onFailure(code: Int) { mainExecutor.execute { done(null) } }
