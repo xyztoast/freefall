@@ -87,13 +87,15 @@ Clients that can send headers may instead use `/mcp` with `Authorization: Bearer
 
 **Coordinates:** screenshots are scaled so the longest side is at most 1024 px. `screen_read`, `tap` and `swipe` use that same scale.
 
-**Games:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot`.
+**Games on Android:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot` to inspect them and touch gestures to interact. Android does not let a regular app inject arbitrary keyboard events into another app, so raw keyboard control is not available on the Android client.
 
 ## Windows desktop client
 
 Freefall also includes a Windows desktop client. Android and Windows can stay connected to the same Worker at the same time. The Windows MCP tools use the `windows_` prefix, so existing Android tools and clients remain unchanged.
 
-The desktop client can report Windows device, battery, storage and network information; list and launch Start menu apps; open web links; take screenshots; read visible UI text; click, drag, type text and press common navigation keys. It uses Windows UI Automation and built-in Windows input APIs.
+The desktop client can report Windows device, battery, storage and network information; list and launch Start menu apps; open web links; take screenshots; read visible UI text; click, drag, type text and press common navigation keys. It also supports `windows_key_press` for general keyboard input in the currently active app.
+
+`windows_key_press` accepts one to four comma-separated key names and holds them together for 20–10000 ms before automatically releasing them. For example, `keys: "w,space"` holds W and Space at the same time. Supported names include letters, numbers, `space`, `enter`, `escape`, `tab`, `shift`, `ctrl`, `alt`, arrow keys, `home`, `end`, `pageup`, `pagedown`, `delete`, `insert`, `capslock`, `printscreen`, `pause`, and F1–F12. The target app must be focused first. The tool uses the existing screen permission and asks for approval by default.
 
 To get the installer or portable EXE, open the repository's **Actions** tab and download the `freefall-windows` artifact from the latest **Build Windows desktop app** run. Pair it using the same Worker URL and a fresh pairing code. The Windows app has its own capability switches and asks for approval by default.
 
