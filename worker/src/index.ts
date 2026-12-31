@@ -1,5 +1,6 @@
 import { DurableObject } from "cloudflare:workers";
 import { PROTOCOL_VERSION, TOOLS, type Command, type Result } from "../../shared/protocol";
+import { FEATURES, FEATURE_VERSION } from "./features";
 
 interface Env {
   DEVICE: DurableObjectNamespace<Device>;
@@ -51,6 +52,10 @@ export default {
       return token ? json({ token, protocolVersion: PROTOCOL_VERSION }) : json({ error: "invalid_or_expired_code" }, 401);
     }
 
+    if (url.pathname === "/features" && req.method === "GET") {
+      return json({ version: FEATURE_VERSION, features: FEATURES.map(({ id, name, description }) => ({ id, name, description })) }, 200);
+    }
+
     if (url.pathname === "/ws") return device.fetch(req);
 
     if (url.pathname === "/mcp" || url.pathname.startsWith("/mcp/")) {
@@ -93,6 +98,17 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
   }
   if ((tool.name === "open_url" || tool.name === "windows_open_url") && !/^https?:\/\//i.test(args.url)) {
     return fail(-32602, "URL must be http or https");
+  }
+  if (tool.name === "run_feature") {
+    const feature = FEATURES.find((item) => item.id === args.feature_id);
+    if (!feature) return fail(-32602, "Unknown feature_id. Call /features to see available features.");
+    const results: unknown[] = [];
+    for (const step of feature.steps) {
+      const out = await device.run(step.operation, step.capability, step.args, "android") as Outcome;
+      if (!out.ok) return reply({ content: [{ type: "text", text: JSON.stringify({ feature: feature.id, completed: results.length, failed_step: step.operation, error: out.error }) }], isError: true });
+      results.push({ operation: step.operation, result: out.data });
+    }
+    return reply({ content: [{ type: "text", text: JSON.stringify({ feature: feature.name, completed: results.length, results }) }] });
   }
   const platform = tool.name.startsWith("windows_") ? "windows" : "android";
   const out = (await device.run(tool.name, tool.capability, args, platform)) as Outcome;
