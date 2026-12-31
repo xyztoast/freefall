@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(saved: Bundle?) {
         super.onCreate(saved)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
+        checkFeatureUpdates()
         setContent {
             val dark = isSystemInDarkTheme()
             val context = LocalContext.current
@@ -36,6 +37,30 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun link() = Intent(this, LinkService::class.java)
+
+    private fun checkFeatureUpdates() {
+        val url = prefs(this).getString("url", null)?.trimEnd('/') ?: return
+        thread {
+            try {
+                val request = Request.Builder().url("$url/features").get().build()
+                OkHttpClient().newCall(request).execute().use { response ->
+                    check(response.isSuccessful) { "Feature check failed (${response.code})" }
+                    val manifest = JSONObject(response.body!!.string())
+                    val version = manifest.getInt("version")
+                    val cached = prefs(this).getInt("feature_version", 0)
+                    prefs(this).edit()
+                        .putString("feature_manifest", manifest.toString())
+                        .putInt("feature_version", version)
+                        .putString("feature_status", if (version > cached) "New functionality downloaded" else "Up to date")
+                        .apply()
+                }
+            } catch (e: Exception) {
+                if (prefs(this).getString("feature_manifest", null) == null) {
+                    prefs(this).edit().putString("feature_status", "Could not check for updates").apply()
+                }
+            }
+        }
+    }
 
     private fun pair(url: String, code: String) {
         if (!url.startsWith("https://")) { State.status = "Address must start with https://"; return }
@@ -103,6 +128,8 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
+                        Text("Feature updates: ${store.getString("feature_status", "Checking…") ?: "Checking…"}")
+                        OutlinedButton({ checkFeatureUpdates() }) { Text("Check for feature updates") }
                         Text("Notifications are needed for approvals and for opening things in the background.")
                         var bar by remember { mutableStateOf(store.getBoolean("bar", true)) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
