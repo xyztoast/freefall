@@ -53,10 +53,12 @@ class MainActivity : ComponentActivity() {
                         .putInt("feature_version", version)
                         .putString("feature_status", if (version > cached) "New functionality downloaded" else "Up to date")
                         .apply()
+                    runOnUiThread { State.featureStatus = if (version > cached) "New functionality downloaded" else "Up to date" }
                 }
             } catch (e: Exception) {
                 if (prefs(this).getString("feature_manifest", null) == null) {
                     prefs(this).edit().putString("feature_status", "Could not check for updates").apply()
+                    runOnUiThread { State.featureStatus = "Could not check for updates" }
                 }
             }
         }
@@ -128,7 +130,7 @@ class MainActivity : ComponentActivity() {
                     }
                     else -> {
                         Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
-                        Text("Feature updates: ${store.getString("feature_status", "Checking…") ?: "Checking…"}")
+                        Text("Feature updates: ${State.featureStatus}")
                         OutlinedButton({ checkFeatureUpdates() }) { Text("Check for feature updates") }
                         Text("Notifications are needed for approvals and for opening things in the background.")
                         var bar by remember { mutableStateOf(store.getBoolean("bar", true)) }
