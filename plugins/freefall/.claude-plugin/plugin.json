@@ -1,0 +1,26 @@
+{
+  "name": "freefall",
+  "displayName": "Freefall",
+  "version": "1.0.0",
+  "description": "Connect Claude to your own Android phone through your self-hosted Freefall MCP server.",
+  "author": {
+    "name": "xyztoast"
+  },
+  "repository": "https://github.com/xyztoast/freefall",
+  "homepage": "https://github.com/xyztoast/freefall",
+  "keywords": [
+    "android",
+    "mcp",
+    "device-control",
+    "phone"
+  ],
+  "userConfig": {
+    "mcp_endpoint": {
+      "type": "string",
+      "title": "Freefall MCP endpoint",
+      "description": "Paste your complete private MCP URL from your own Freefall Worker, including /mcp/ and your MCP secret. Keep this URL private.",
+      "required": true,
+      "sensitive": true
+    }
+  }
+}
