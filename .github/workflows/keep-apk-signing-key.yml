@@ -1,0 +1,23 @@
+name: Keep APK signing key
+on:
+  schedule:
+    - cron: "23 4 * * *"
+  workflow_dispatch:
+permissions:
+  actions: read
+  contents: read
+jobs:
+  keep:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/cache/restore@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: freefall-debug-keystore-v1
+      - name: Check cached signing key
+        run: |
+          if [ -f ~/.android/debug.keystore ]; then
+            echo "APK signing key cache is available."
+          else
+            echo "::warning::APK signing key cache is missing; the next APK build will create a new key."
+          fi
