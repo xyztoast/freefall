@@ -76,6 +76,22 @@ function Send-Unicode([string]$value) {
     [FreefallNative]::SendUnicode([char]$character)
   }
 }
+function Get-VirtualKeyCode([string]$name) {
+  $key = $name.Trim().ToLowerInvariant()
+  if ($key -match '^[a-z]$') { return [int][char]$key.ToUpperInvariant() }
+  if ($key -match '^[0-9]$') { return [int][char]$key }
+  if ($key -match '^f([1-9]|1[0-2])$') { return 0x6F + [int]$Matches[1] }
+  $map = @{
+    "space" = 0x20; "enter" = 0x0D; "escape" = 0x1B; "tab" = 0x09
+    "shift" = 0x10; "ctrl" = 0x11; "control" = 0x11; "alt" = 0x12
+    "backspace" = 0x08; "delete" = 0x2E; "insert" = 0x2D
+    "home" = 0x24; "end" = 0x23; "pageup" = 0x21; "pagedown" = 0x22
+    "up" = 0x26; "down" = 0x28; "left" = 0x25; "right" = 0x27
+    "capslock" = 0x14; "printscreen" = 0x2C; "pause" = 0x13
+  }
+  if (-not $map.ContainsKey($key)) { throw "Unsupported key name: $name" }
+  return [int]$map[$key]
+}
 function Get-ScreenFactor { return $scale }
 
 try {
@@ -218,7 +234,7 @@ try {
       for ($step = 1; $step -le 24; $step++) {
         $x = [int]($start.X + (($finish.X - $start.X) * $step / 24))
         $y = [int]($start.Y + (($finish.Y - $start.Y) * $step / 24))
-        [void][FreefallNative]::SetCursorPos($x, $y)
+        [FreefallNative]::SetCursorPos($x, $y) | Out-Null
         Start-Sleep -Milliseconds 12
       }
       [FreefallNative]::mouse_event(4, 0, 0, 0, [UIntPtr]::Zero)
@@ -240,6 +256,29 @@ try {
       if (-not $keys.ContainsKey($button)) { throw "That key or shortcut is not supported." }
       Send-Chord $keys[$button]
       Write-Result @{ pressed = $button }
+    }
+    "key_press" {
+      $rawKeys = @(([string]$payload.args.keys).Split(",") | ForEach-Object { $_.Trim() } | Where-Object { $_.Length -gt 0 })
+      if ($rawKeys.Count -lt 1 -or $rawKeys.Count -gt 4) { throw "Provide between 1 and 4 keys." }
+      $codes = @($rawKeys | ForEach-Object { Get-VirtualKeyCode $_ })
+      if (@($codes | Select-Object -Unique).Count -ne $codes.Count) { throw "Do not repeat the same key." }
+      $duration = 0
+      if (-not [int]::TryParse([string]$payload.args.duration_ms, [ref]$duration) -or $duration -lt 20 -or $duration -gt 10000) {
+        throw "duration_ms must be between 20 and 10000."
+      }
+      $pressed = New-Object System.Collections.ArrayList
+      try {
+        foreach ($code in $codes) {
+          [FreefallNative]::keybd_event([byte]$code, 0, 0, [UIntPtr]::Zero)
+          [void]$pressed.Add($code)
+        }
+        Start-Sleep -Milliseconds $duration
+      } finally {
+        for ($i = $pressed.Count - 1; $i -ge 0; $i--) {
+          [FreefallNative]::keybd_event([byte]$pressed[$i], 0, 2, [UIntPtr]::Zero)
+        }
+      }
+      Write-Result @{ keys = $rawKeys; heldMs = $duration; released = $true }
     }
     default { throw "Unsupported Windows operation." }
   }
