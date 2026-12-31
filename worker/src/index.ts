@@ -126,7 +126,7 @@ async function mcp(req: Request, device: DurableObjectStub<Device>): Promise<Res
 // Android and Windows each keep an independent pairing token and WebSocket.
 // The legacy tokenHash key is still accepted for already-paired Android clients.
 export class Device extends DurableObject<Env> {
-  private pending = new Map<string, { platform: "android" | "windows"; finish: (r: Outcome) => void }>();
+  private pending = new Map<string, { platform: "android" | "windows"; socket: WebSocket; finish: (r: Outcome) => void }>();
 
   private tokenKey(platform: "android" | "windows") { return `tokenHash:${platform}`; }
 
@@ -205,10 +205,33 @@ export class Device extends DurableObject<Env> {
       }, 60_000);
       this.pending.set(command.id, {
         platform,
+        socket: ws,
         finish: (r) => { clearTimeout(timer); resolve(r); },
       });
-      ws.send(JSON.stringify(command));
+      try {
+        ws.send(JSON.stringify(command));
+      } catch {
+        this.pending.delete(command.id);
+        clearTimeout(timer);
+        resolve({ ok: false, error: { code: "send_failed", message: "Could not send the command to the connected device." } });
+      }
     });
+  }
+
+  private failPendingForSocket(ws: WebSocket, code: string, message: string) {
+    for (const [id, pending] of this.pending) {
+      if (pending.socket !== ws) continue;
+      pending.finish({ ok: false, error: { code, message } });
+      this.pending.delete(id);
+    }
+  }
+
+  webSocketClose(ws: WebSocket, _code: number, _reason: string) {
+    this.failPendingForSocket(ws, "device_disconnected", "The device disconnected before the action finished.");
+  }
+
+  webSocketError(ws: WebSocket, _error: unknown) {
+    this.failPendingForSocket(ws, "device_error", "The device connection encountered an error.");
   }
 
   webSocketMessage(ws: WebSocket, message: string | ArrayBuffer) {
@@ -217,7 +240,7 @@ export class Device extends DurableObject<Env> {
     try { r = JSON.parse(message); } catch { return; }
     if (r?.type !== "result") return;
     const pending = this.pending.get(r.id);
-    if (!pending || pending.platform !== this.socketPlatform(ws)) return;
+    if (!pending || pending.socket !== ws || pending.platform !== this.socketPlatform(ws)) return;
     pending.finish({ notes: (r as Result & { notes?: string }).notes, ok: r.ok, data: r.data, error: r.error });
     this.pending.delete(r.id);
   }
