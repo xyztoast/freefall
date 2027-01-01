@@ -8,6 +8,7 @@ This is the initial changelog baseline, based on the features currently document
 
 ### Added
 
+- In-app updates from GitHub releases (not yet tested on a phone).
 - Android `key_press` and `mouse` tools for keyboard and mouse input through Shizuku (not yet tested on a phone).
 - Self-hosted Cloudflare Worker that exposes Freefall through an MCP endpoint.
 - Android app that connects to the Worker over an outbound WebSocket.

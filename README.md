@@ -31,6 +31,10 @@ Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Scree
 6. **Pair.** Open your Worker's address, get a code, then enter the Worker URL (no path) and the code in the app. Allow notifications.
 7. **Screen control (optional).** In Capabilities, tap Turn on screen control and enable the accessibility service. If it is greyed out, open the app's system info page, then the menu, then Allow restricted settings.
 
+## App updates
+
+When the app opens, it checks your repository's latest release. If the APK there is different, an **Update app** button appears. The first time, Android asks you to allow installs from Freefall and to confirm. Your fork must be public. Updates only install over the old app if both were signed with the same key.
+
 ## Connect Claude
 
 Freefall has a Claude plugin marketplace. You still need to deploy your own Freefall Worker and pair your phone first (see Setup above).
@@ -156,7 +160,7 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 | `device_offline` | Press Connect in the app, set battery usage to unrestricted |
 | `accessibility_not_enabled` | Turn screen control on again |
 | New tools missing | Reconnect the connector in your AI client |
-| Cannot update the app | Uninstall first, then pair again (each build has a new signing key) |
+| Cannot update the app | The new build was signed with a different key. Uninstall once, install again and pair |
 
 ## Not built yet
 
