@@ -196,6 +196,37 @@ class MainActivity : ComponentActivity() {
                                 ScreenService.instance?.bar?.let { b -> if (it) b.show() else b.remove() }
                             })
                         }
+                        var feedEnabled by remember { mutableStateOf(store.getBoolean("feed_enabled", true)) }
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("AI action messages", Modifier.weight(1f))
+                            Switch(feedEnabled, {
+                                feedEnabled = it
+                                store.edit().putBoolean("feed_enabled", it).apply()
+                            })
+                        }
+                        Text("Action message corner")
+                        var feedCorner by remember { mutableStateOf(store.getString("feed_corner", "bottom_right") ?: "bottom_right") }
+                        SingleChoiceSegmentedButtonRow(Modifier.wrapContentWidth()) {
+                            listOf("top_left" to "top left", "top_right" to "top right",
+                                "bottom_left" to "bottom left", "bottom_right" to "bottom right")
+                                .forEachIndexed { i, (value, label) ->
+                                    SegmentedButton(
+                                        selected = feedCorner == value,
+                                        onClick = {
+                                            feedCorner = value
+                                            store.edit().putString("feed_corner", value).apply()
+                                        },
+                                        shape = SegmentedButtonDefaults.itemShape(i, 4),
+                                        icon = {},
+                                    ) { Text(label, maxLines = 1, fontSize = 10.sp) }
+                                }
+                        }
+                        var feedDuration by remember { mutableIntStateOf(store.getInt("feed_duration", 5).coerceIn(1, 30)) }
+                        Text("Message duration: ${feedDuration}s")
+                        Slider(feedDuration.toFloat(), {
+                            feedDuration = it.toInt().coerceIn(1, 30)
+                            store.edit().putInt("feed_duration", feedDuration).apply()
+                        }, valueRange = 1f..30f, steps = 28)
                         var instructions by remember { mutableStateOf(store.getString("instructions", "") ?: "") }
                         OutlinedTextField(instructions, { instructions = it; store.edit().putString("instructions", it).apply() },
                             label = { Text("Custom instructions") }, minLines = 3, modifier = Modifier.fillMaxWidth())
