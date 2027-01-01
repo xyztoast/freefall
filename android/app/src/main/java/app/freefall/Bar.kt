@@ -68,7 +68,7 @@ class Bar(private val context: Context) {
     }
 
     private fun glassShape(radius: Int) = GradientDrawable().apply {
-        setColor(Color.argb(64, 24, 24, 27)) // 25% opaque, 75% transparent
+        setColor(Color.argb(191, 24, 24, 27)) // 75% opaque, 25% transparent
         cornerRadius = dp(radius).toFloat()
         setStroke(dp(1), Color.argb(90, 161, 161, 170))
     }
