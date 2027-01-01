@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
 import android.view.*
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.*
 
@@ -118,6 +119,18 @@ class Bar(private val context: Context) {
         dialog.window?.apply {
             attributes = params
             if (android.os.Build.VERSION.SDK_INT >= 31) setBackgroundBlurRadius(dp(24))
+        }
+        view.alpha = 0f
+        view.scaleX = 0.88f
+        view.scaleY = 0.88f
+        view.post {
+            view.animate()
+                .alpha(1f)
+                .scaleX(1f)
+                .scaleY(1f)
+                .setDuration(260)
+                .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+                .start()
         }
     }
 
