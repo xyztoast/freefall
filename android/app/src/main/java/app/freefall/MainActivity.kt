@@ -153,7 +153,6 @@ class MainActivity : ComponentActivity() {
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(i, 3),
                                     icon = {},
-                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                                 ) { Text(label, maxLines = 1, fontSize = 12.sp) }
                             }
                         }
@@ -161,7 +160,7 @@ class MainActivity : ComponentActivity() {
                         ACTIONS.forEach { (id, name) ->
                             val choice = capabilityChoices[id] ?: "ask"
                             Text(name)
-                            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                            SingleChoiceSegmentedButtonRow(Modifier.wrapContentWidth()) {
                                 listOf("deny" to "Deny", "ask" to "Always ask", "allow" to "Always allow").forEachIndexed { i, (value, label) ->
                                     SegmentedButton(
                                         selected = choice == value,
@@ -171,7 +170,7 @@ class MainActivity : ComponentActivity() {
                                         },
                                         shape = SegmentedButtonDefaults.itemShape(i, 3),
                                         icon = {},
-                                    ) { Text(label, maxLines = 1) }
+                                    ) { Text(label, maxLines = 1, fontSize = 12.sp) }
                                 }
                             }
                         }
