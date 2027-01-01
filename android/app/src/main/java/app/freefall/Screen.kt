@@ -75,7 +75,10 @@ class ScreenService : AccessibilityService() {
 
     private fun flashScreenshot() {
         val windows = getSystemService(WindowManager::class.java)
-        val overlay = View(this).apply { setBackgroundColor(Color.WHITE) }
+        val overlay = View(this).apply {
+            setBackgroundColor(Color.WHITE)
+            alpha = 0.5f
+        }
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
@@ -92,8 +95,8 @@ class ScreenService : AccessibilityService() {
 
         try {
             windows.addView(overlay, params)
-            android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
-                duration = 250L
+            android.animation.ValueAnimator.ofFloat(0.5f, 0f).apply {
+                duration = 1000L
                 addUpdateListener { overlay.alpha = it.animatedValue as Float }
                 addListener(object : android.animation.AnimatorListenerAdapter() {
                     override fun onAnimationEnd(animation: android.animation.Animator) {
