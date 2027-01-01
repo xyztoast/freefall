@@ -12,6 +12,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.*
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import okhttp3.*
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
@@ -140,7 +141,7 @@ class MainActivity : ComponentActivity() {
                         Text("Choose what the AI can do.")
                         OutlinedButton({ startActivity(Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS)) }) { Text("Turn on screen control") }
                         Text("Set every capability to:")
-                        SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth()) {
+                        SingleChoiceSegmentedButtonRow(Modifier.wrapContentWidth()) {
                             listOf("deny" to "Deny", "ask" to "Always ask", "allow" to "Always allow").forEachIndexed { i, (value, label) ->
                                 SegmentedButton(
                                     selected = ACTIONS.all { (id, _) -> capabilityChoices[id] == value },
@@ -152,7 +153,8 @@ class MainActivity : ComponentActivity() {
                                     },
                                     shape = SegmentedButtonDefaults.itemShape(i, 3),
                                     icon = {},
-                                ) { Text(label, maxLines = 1) }
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
+                                ) { Text(label, maxLines = 1, fontSize = 12.sp) }
                             }
                         }
                         HorizontalDivider()
