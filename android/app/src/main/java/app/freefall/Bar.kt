@@ -56,7 +56,6 @@ class Bar(private val context: Context) {
         gravity = Gravity.TOP or Gravity.LEFT
         x = dp(12)
         y = screen.height() - dp(100)
-        if (android.os.Build.VERSION.SDK_INT >= 31) setBackgroundBlurRadius(dp(24))
     }
 
     companion object {
@@ -127,7 +126,7 @@ class Bar(private val context: Context) {
         windows.updateViewLayout(view, params)
         restoreBar?.let(view::removeCallbacks)
         val task = Runnable {
-            if (root === view) { view.visibility = View.VISIBLE; params.flags = IDLE; windows.updateViewLayout(view, params) }
+            if (root === view) { view.visibility = View.VISIBLE; params.flags = secureFlags; windows.updateViewLayout(view, params) }
             restoreBar = null
         }
         restoreBar = task
@@ -151,7 +150,7 @@ class Bar(private val context: Context) {
         if (params.flags != (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_SECURE)) return
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         field.clearFocus()
-        params.flags = IDLE
+        params.flags = secureFlags
         params.y = homeY
         windows.updateViewLayout(root, params)
     }
@@ -227,5 +226,5 @@ class Bar(private val context: Context) {
         return box
     }
 
-    fun delivered() { if (root != null && !small && params.flags == IDLE) rebuild() }
+    fun delivered() { if (root != null && !small && params.flags == secureFlags) rebuild() }
 }
