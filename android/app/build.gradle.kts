@@ -30,4 +30,8 @@ dependencies {
     implementation("androidx.compose.material3:material3")
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("com.squareup.okhttp3:okhttp:4.12.0")
+    // Shizuku lets the app send real key presses. HiddenApiBypass is needed to reach Android's input service.
+    implementation("dev.rikka.shizuku:api:13.1.5")
+    implementation("dev.rikka.shizuku:provider:13.1.5")
+    implementation("org.lsposed.hiddenapibypass:hiddenapibypass:4.3")
 }
