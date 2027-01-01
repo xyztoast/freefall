@@ -48,15 +48,15 @@ class Bar(private val context: Context) {
     private var small = true
     private var homeY = 0
     private var restoreBar: Runnable? = null
+    private val secureFlags = IDLE or WindowManager.LayoutParams.FLAG_SECURE
     private val params = WindowManager.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT,
         WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-        IDLE or WindowManager.LayoutParams.FLAG_SECURE or
-            (if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0),
+        secureFlags,
         PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.LEFT
         x = dp(12)
         y = screen.height() - dp(100)
-        if (android.os.Build.VERSION.SDK_INT >= 31) setBlurBehindRadius(dp(24))
+        if (android.os.Build.VERSION.SDK_INT >= 31) setBackgroundBlurRadius(dp(24))
     }
 
     companion object {
@@ -113,7 +113,7 @@ class Bar(private val context: Context) {
         restoreBar = null
         root?.let { windows.removeView(it) }
         root = null; input = null; editingInstructions = false
-        params.flags = IDLE
+        params.flags = secureFlags
     }
 
     private fun rebuild() { remove(); show() }
@@ -123,7 +123,7 @@ class Bar(private val context: Context) {
         val view = root ?: return
         unfocus()
         view.visibility = View.INVISIBLE
-        params.flags = IDLE or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        params.flags = secureFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
         windows.updateViewLayout(view, params)
         restoreBar?.let(view::removeCallbacks)
         val task = Runnable {
@@ -136,10 +136,10 @@ class Bar(private val context: Context) {
 
     private fun focus() {
         val field = input ?: return
-        if (params.flags == IDLE) {
+        if (params.flags == secureFlags) {
             homeY = params.y
             params.y = minOf(params.y, screen.height() / 4)
-            params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+            params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_SECURE
             windows.updateViewLayout(root, params)
         }
         field.requestFocus()
@@ -148,7 +148,7 @@ class Bar(private val context: Context) {
 
     private fun unfocus() {
         val field = input ?: return
-        if (params.flags != WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL) return
+        if (params.flags != (WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_SECURE)) return
         context.getSystemService(InputMethodManager::class.java).hideSoftInputFromWindow(field.windowToken, 0)
         field.clearFocus()
         params.flags = IDLE
