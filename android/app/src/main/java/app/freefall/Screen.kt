@@ -63,11 +63,48 @@ class ScreenService : AccessibilityService() {
                     } finally {
                         shot.hardwareBuffer.close()
                     }
-                    mainExecutor.execute { done(result) }
+                    mainExecutor.execute {
+                        flashScreenshot()
+                        done(result)
+                    }
                 }
                 override fun onFailure(code: Int) { mainExecutor.execute { done(null) } }
             })
         }, wait)
+    }
+
+    private fun flashScreenshot() {
+        val windows = getSystemService(WindowManager::class.java)
+        val overlay = View(this).apply { setBackgroundColor(Color.WHITE) }
+        val params = WindowManager.LayoutParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.LEFT
+            layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        }
+
+        try {
+            windows.addView(overlay, params)
+            android.animation.ValueAnimator.ofFloat(1f, 0f).apply {
+                duration = 250L
+                addUpdateListener { overlay.alpha = it.animatedValue as Float }
+                addListener(object : android.animation.AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: android.animation.Animator) {
+                        if (overlay.isAttachedToWindow) windows.removeView(overlay)
+                    }
+                })
+                start()
+            }
+        } catch (_: Exception) {
+            if (overlay.isAttachedToWindow) windows.removeView(overlay)
+        }
     }
 
     private val hide = Runnable { removeCursor() }
