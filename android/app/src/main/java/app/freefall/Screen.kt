@@ -26,7 +26,7 @@ class ScreenService : AccessibilityService() {
     private var glide: android.animation.ValueAnimator? = null
 
     // Screenshots are shrunk, and every coordinate the AI sees or sends uses that smaller size.
-    private fun factor(): Float {
+    fun factor(): Float {
         val b = screenBounds(this)
         return maxOf(1f, maxOf(b.width(), b.height()) / 1024f)
     }

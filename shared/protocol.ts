@@ -64,6 +64,14 @@ export const TOOLS = [
     duration_ms: str("How long to hold the keys, from 20 to 10000 milliseconds")
   }),
 
+  tool("mouse", "screen", "Use a mouse on Android. Needs the Shizuku app running. A click returns as soon as the button goes down.", {
+    action: str("click, move (put the pointer at x,y) or look (turn a game camera by a distance)"),
+    x: str("click or move: pixels from left. look: distance right, negative for left"),
+    y: str("click or move: pixels from top. look: distance down, negative for up"),
+    button: str("left, right or middle. Only used by click, otherwise send left"),
+    duration_ms: str("How long a click is held, from 20 to 10000. Only used by click, otherwise send 100")
+  }),
+
   // Windows desktop. Separate names keep existing Android MCP clients compatible.
   tool("windows_connection_status", "none", "Check whether the Windows computer is connected."),
   tool("windows_device_info", "device_info", "Get Windows computer and operating system information."),

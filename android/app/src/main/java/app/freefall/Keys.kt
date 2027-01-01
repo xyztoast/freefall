@@ -9,6 +9,7 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.KeyCharacterMap
 import android.view.KeyEvent
+import android.view.MotionEvent
 import org.lsposed.hiddenapibypass.HiddenApiBypass
 import rikka.shizuku.Shizuku
 import rikka.shizuku.ShizukuBinderWrapper
@@ -43,7 +44,7 @@ object Keys {
     }
 
     private val inject: (InputEvent) -> Unit by lazy {
-        HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/input/")
+        HiddenApiBypass.addHiddenApiExemptions("Landroid/hardware/input/", "Landroid/view/MotionEvent;")
         val binder = ShizukuBinderWrapper(SystemServiceHelper.getSystemService("input"))
         val service = Class.forName("android.hardware.input.IInputManager\$Stub")
             .getMethod("asInterface", IBinder::class.java).invoke(null, binder)!!
@@ -71,15 +72,92 @@ object Keys {
         }
     }
 
-    fun press(keys: String, millis: Long) {
-        require(millis in 20L..10000L) { "duration_must_be_20_to_10000_ms" }
-        val codes = keys.split(",").map { code(it.trim().lowercase()) }.distinct()
-        require(codes.size <= 6) { "too_many_keys" }
+    private fun ready() {
         check(Shizuku.pingBinder()) { "shizuku_not_running" }
         if (Shizuku.checkSelfPermission() != PackageManager.PERMISSION_GRANTED) {
             Shizuku.requestPermission(1)
             error("approve_the_shizuku_prompt_then_try_again")
         }
+    }
+
+    private var releaseButton: Runnable? = null
+
+    fun releaseMouse() {
+        releaseButton?.let { handler.removeCallbacks(it); it.run() }
+    }
+
+    private fun motion(down: Long, action: Int, x: Float, y: Float, buttons: Int, button: Int = 0,
+                       source: Int = InputDevice.SOURCE_MOUSE) {
+        val who = MotionEvent.PointerProperties().apply { id = 0; toolType = MotionEvent.TOOL_TYPE_MOUSE }
+        val where = MotionEvent.PointerCoords().apply {
+            this.x = x
+            this.y = y
+            pressure = if (buttons == 0) 0f else 1f
+            if (source == InputDevice.SOURCE_MOUSE_RELATIVE) {
+                setAxisValue(MotionEvent.AXIS_RELATIVE_X, x)
+                setAxisValue(MotionEvent.AXIS_RELATIVE_Y, y)
+            }
+        }
+        val event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action, 1, arrayOf(who), arrayOf(where),
+            meta(), buttons, 1f, 1f, 0, 0, source, 0)
+        try {
+            if (button != 0) MotionEvent::class.java.getMethod("setActionButton", Int::class.javaPrimitiveType).invoke(event, button)
+            inject(event)
+        } finally {
+            event.recycle()
+        }
+    }
+
+    // Puts the pointer on a screen position.
+    fun move(x: Float, y: Float) {
+        ready()
+        releaseMouse()
+        motion(SystemClock.uptimeMillis(), MotionEvent.ACTION_HOVER_MOVE, x, y, 0)
+    }
+
+    // Moves the mouse by a distance, which is how games turn the camera.
+    fun look(dx: Float, dy: Float) {
+        ready()
+        require(dx in -2000f..2000f && dy in -2000f..2000f) { "movement_too_large" }
+        // Small steps behave more like a real mouse than one big jump.
+        repeat(10) {
+            motion(SystemClock.uptimeMillis(), MotionEvent.ACTION_MOVE, dx / 10, dy / 10, 0, source = InputDevice.SOURCE_MOUSE_RELATIVE)
+        }
+    }
+
+    fun click(x: Float, y: Float, name: String, millis: Long) {
+        require(millis in 20L..10000L) { "duration_must_be_20_to_10000_ms" }
+        val button = when (name) {
+            "left" -> MotionEvent.BUTTON_PRIMARY
+            "right" -> MotionEvent.BUTTON_SECONDARY
+            "middle" -> MotionEvent.BUTTON_TERTIARY
+            else -> error("button_must_be_left_right_or_middle")
+        }
+        move(x, y)
+        val down = SystemClock.uptimeMillis()
+        val release = Runnable {
+            releaseButton = null
+            try {
+                motion(down, MotionEvent.ACTION_BUTTON_RELEASE, x, y, 0, button)
+            } catch (_: Exception) {}
+            try { motion(down, MotionEvent.ACTION_UP, x, y, 0) } catch (_: Exception) {}
+        }
+        releaseButton = release
+        try {
+            motion(down, MotionEvent.ACTION_DOWN, x, y, button)
+            motion(down, MotionEvent.ACTION_BUTTON_PRESS, x, y, button, button)
+        } catch (e: Exception) {
+            releaseMouse()
+            throw e
+        }
+        handler.postDelayed(release, millis)
+    }
+
+    fun press(keys: String, millis: Long) {
+        require(millis in 20L..10000L) { "duration_must_be_20_to_10000_ms" }
+        val codes = keys.split(",").map { code(it.trim().lowercase()) }.distinct()
+        require(codes.size <= 6) { "too_many_keys" }
+        ready()
         releaseAll()
         downTime = SystemClock.uptimeMillis()
         try {
