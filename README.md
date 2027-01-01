@@ -31,6 +31,10 @@ Requirements: GitHub and Cloudflare accounts (free plans) and Android 10+. Scree
 6. **Pair.** Open your Worker's address, get a code, then enter the Worker URL (no path) and the code in the app. Allow notifications.
 7. **Screen control (optional).** In Capabilities, tap Turn on screen control and enable the accessibility service. If it is greyed out, open the app's system info page, then the menu, then Allow restricted settings.
 
+## App updates
+
+When the app opens, it checks your repository's latest release. If the APK there is different, an **Update app** button appears. The first time, Android asks you to allow installs from Freefall and to confirm. Your fork must be public. Updates only install over the old app if both were signed with the same key.
+
 ## Connect Claude
 
 Freefall has a Claude plugin marketplace. You still need to deploy your own Freefall Worker and pair your phone first (see Setup above).
@@ -88,10 +92,24 @@ When the Android app opens, it checks your Worker at `/features` and caches the 
 | `swipe` | `x1`, `y1`, `x2`, `y2` | Swipe for 400 ms |
 | `type_text` | `text`, `submit`: `yes` or `no` | Type into the focused field |
 | `press_button` | `button`: `back`, `home`, `recents` | System navigation |
+| `key_press` | `keys`, `duration_ms` | Hold keyboard keys (needs Shizuku) |
+| `mouse` | `action`: `click`, `move`, `look`; `x`, `y`, `button`, `duration_ms` | Mouse clicks and movement (needs Shizuku) |
 
 **Coordinates:** screenshots are scaled so the longest side is at most 1024 px. `screen_read`, `tap` and `swipe` use that same scale.
 
-**Games on Android:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot` to inspect them and touch gestures to interact. Android does not let a regular app inject arbitrary keyboard events into another app, so raw keyboard control is not available on the Android client.
+**Games on Android:** apps that draw their own interface, such as Minecraft, expose no accessibility elements. Use `screenshot` to inspect them and touch gestures to interact.
+
+### Keyboard and mouse on Android
+
+Android does not let a regular app send key presses or mouse input to other apps. `key_press` and `mouse` use [Shizuku](https://shizuku.rikka.app/), a free app that grants this without root.
+
+1. Install Shizuku and start it with **Wireless debugging** (Android 11+, needs Wi-Fi). Its app has step-by-step instructions. Start it again after every reboot. Android 10 needs a computer to start it.
+2. In Freefall, set **Keyboard keys** and **Mouse clicks and movement** to allow.
+3. The first use fails and shows a Shizuku prompt. Approve it and try again.
+
+`key_press` holds up to six comma-separated keys, such as `w,space`, for 20 to 10000 ms. Supported: `a`-`z`, `0`-`9`, `space`, `shift`, `ctrl`, `alt`, `enter`, `escape`, `tab`, `backspace`, `up`, `down`, `left`, `right`, `slash`, `f5`.
+
+`mouse` can `click` (left, right or middle, held up to 10 seconds), `move` the pointer, or `look`, which sends relative movement for game cameras. Keys can stay held while the mouse is used. These are new and have not been tested on a phone.
 
 ## Windows desktop client
 
@@ -142,7 +160,7 @@ The Worker waits 60 seconds and never retries. The app ignores command ids it ha
 | `device_offline` | Press Connect in the app, set battery usage to unrestricted |
 | `accessibility_not_enabled` | Turn screen control on again |
 | New tools missing | Reconnect the connector in your AI client |
-| Cannot update the app | Uninstall first, then pair again (each build has a new signing key) |
+| Cannot update the app | The new build was signed with a different key. Uninstall once, install again and pair |
 
 ## Not built yet
 

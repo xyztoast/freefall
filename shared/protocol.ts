@@ -59,6 +59,19 @@ export const TOOLS = [
   tool("type_text", "screen", "Type into the focused Android text field. Tap the field first.", { text: str("text to type"), submit: str("yes to press enter or send afterwards, otherwise no") }),
   tool("press_button", "screen", "Press an Android navigation button.", { button: str("back, home or recents") }),
 
+  tool("key_press", "screen", "Hold one or more keyboard keys on Android, then release them automatically. Needs the Shizuku app running. Returns as soon as the keys go down.", {
+    keys: str("Comma-separated: a-z, 0-9, space, shift, ctrl, alt, enter, escape, tab, backspace, up, down, left, right, slash, f5. Example: w,space"),
+    duration_ms: str("How long to hold the keys, from 20 to 10000 milliseconds")
+  }),
+
+  tool("mouse", "screen", "Use a mouse on Android. Needs the Shizuku app running. A click returns as soon as the button goes down.", {
+    action: str("click, move (put the pointer at x,y) or look (turn a game camera by a distance)"),
+    x: str("click or move: pixels from left. look: distance right, negative for left"),
+    y: str("click or move: pixels from top. look: distance down, negative for up"),
+    button: str("left, right or middle. Only used by click, otherwise send left"),
+    duration_ms: str("How long a click is held, from 20 to 10000. Only used by click, otherwise send 100")
+  }),
+
   // Windows desktop. Separate names keep existing Android MCP clients compatible.
   tool("windows_connection_status", "none", "Check whether the Windows computer is connected."),
   tool("windows_device_info", "device_info", "Get Windows computer and operating system information."),

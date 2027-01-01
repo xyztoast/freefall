@@ -31,6 +31,8 @@ val ACTIONS = linkedMapOf(
     "drag" to "Timed drag",
     "type_text" to "Type text",
     "press_button" to "Back, home and recents",
+    "key_press" to "Keyboard keys (needs Shizuku)",
+    "mouse" to "Mouse clicks and movement (needs Shizuku)",
 )
 
 object State {
@@ -232,6 +234,18 @@ class LinkService : Service() {
             "drag" -> { screen().gesture(num("x1"), num("y1"), num("x2"), num("y2"), args.getString("duration_ms").toLong()); out.put("sent", true) }
             "type_text" -> { screen().type(args.getString("text"), args.getString("submit") == "yes"); out.put("sent", true) }
             "press_button" -> { screen().press(args.getString("button")); out.put("sent", true) }
+            "key_press" -> { Keys.press(args.getString("keys"), args.getString("duration_ms").toLong()); out.put("sent", true) }
+            "mouse" -> {
+                // x and y use screenshot coordinates. For "look" they are a distance instead.
+                val scale = screen().factor()
+                when (args.getString("action")) {
+                    "click" -> Keys.click(num("x") * scale, num("y") * scale, args.getString("button"), args.getString("duration_ms").toLong())
+                    "move" -> Keys.move(num("x") * scale, num("y") * scale)
+                    "look" -> Keys.look(num("x"), num("y"))
+                    else -> error("action_must_be_click_move_or_look")
+                }
+                out.put("sent", true)
+            }
             "device_info" -> out.put("manufacturer", Build.MANUFACTURER).put("model", Build.MODEL).put("android", Build.VERSION.RELEASE)
             "battery_info" -> getSystemService(BatteryManager::class.java).let {
                 out.put("percent", it.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY)).put("charging", it.isCharging) }
@@ -252,6 +266,8 @@ class LinkService : Service() {
 
     override fun onDestroy() {
         stopped = true
+        Keys.releaseAll()
+        Keys.releaseMouse()
         main.removeCallbacksAndMessages(null)
         socket?.cancel()
         if (awake.isHeld) awake.release()

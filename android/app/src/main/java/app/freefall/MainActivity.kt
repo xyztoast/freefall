@@ -26,6 +26,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(saved)
         if (Build.VERSION.SDK_INT >= 33) requestPermissions(arrayOf("android.permission.POST_NOTIFICATIONS"), 1)
         checkFeatureUpdates()
+        Updater.check(applicationContext)
         setContent {
             val dark = isSystemInDarkTheme()
             val context = LocalContext.current
@@ -114,6 +115,10 @@ class MainActivity : ComponentActivity() {
                 }
             }
             Column(Modifier.verticalScroll(rememberScrollState()).padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                if (Updater.url != null) {
+                    Text(Updater.status)
+                    Button({ Updater.install(this@MainActivity) }) { Text("Update app") }
+                }
                 when (tab) {
                     0 -> {
                         Text(State.status, style = MaterialTheme.typography.titleLarge)
@@ -179,6 +184,8 @@ class MainActivity : ComponentActivity() {
                         Text("${Build.MANUFACTURER} ${Build.MODEL}, Android ${Build.VERSION.RELEASE}")
                         Text("Feature updates: ${State.featureStatus}")
                         OutlinedButton({ checkFeatureUpdates() }) { Text("Check for feature updates") }
+                        Text("App updates: ${Updater.status}")
+                        OutlinedButton({ Updater.check(applicationContext) }) { Text("Check for app updates") }
                         Text("Notifications are needed for approvals and for opening things in the background.")
                         var bar by remember { mutableStateOf(store.getBoolean("bar", true)) }
                         Row(verticalAlignment = Alignment.CenterVertically) {
