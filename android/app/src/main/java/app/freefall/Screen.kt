@@ -112,12 +112,14 @@ class ScreenService : AccessibilityService() {
     private val hide = Runnable { removeCursor() }
 
     var bar: Bar? = null
+    var feed: ActionFeed? = null
     override fun onServiceConnected() {
         instance = this
+        feed = ActionFeed(this)
         bar = Bar(this).also { it.show() }
         if (prefs(this).getBoolean("wanted", false)) startLink(this)
     }
-    override fun onUnbind(intent: android.content.Intent?): Boolean { removeCursor(); bar?.remove(); bar = null; instance = null; return false }
+    override fun onUnbind(intent: android.content.Intent?): Boolean { removeCursor(); bar?.remove(); bar = null; feed = null; instance = null; return false }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {}
     override fun onInterrupt() {}
 
