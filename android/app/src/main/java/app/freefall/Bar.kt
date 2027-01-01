@@ -45,14 +45,18 @@ class Bar(private val context: Context) {
     private var input: EditText? = null
     private var draft = ""
     private var editingInstructions = false
-    private var small = false
+    private var small = true
     private var homeY = 0
     private var restoreBar: Runnable? = null
     private val params = WindowManager.LayoutParams(0, WindowManager.LayoutParams.WRAP_CONTENT,
-        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY, IDLE, PixelFormat.TRANSLUCENT).apply {
+        WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+        IDLE or WindowManager.LayoutParams.FLAG_SECURE or
+            (if (android.os.Build.VERSION.SDK_INT >= 31) WindowManager.LayoutParams.FLAG_BLUR_BEHIND else 0),
+        PixelFormat.TRANSLUCENT).apply {
         gravity = Gravity.TOP or Gravity.LEFT
         x = dp(12)
-        y = screen.height() - dp(220)
+        y = screen.height() - dp(100)
+        if (android.os.Build.VERSION.SDK_INT >= 31) setBlurBehindRadius(dp(24))
     }
 
     companion object {
@@ -61,6 +65,12 @@ class Bar(private val context: Context) {
 
     private fun shape(color: String, radius: Int) = GradientDrawable().apply {
         setColor(Color.parseColor(color)); cornerRadius = dp(radius).toFloat(); setStroke(dp(1), Color.parseColor("#3F3F46"))
+    }
+
+    private fun glassShape(radius: Int) = GradientDrawable().apply {
+        setColor(Color.argb(64, 24, 24, 27)) // 25% opaque, 75% transparent
+        cornerRadius = dp(radius).toFloat()
+        setStroke(dp(1), Color.argb(90, 161, 161, 170))
     }
 
     private fun icon(res: Int, label: String, fill: String?, tint: String, action: () -> Unit) = ImageButton(context).apply {
@@ -150,7 +160,7 @@ class Bar(private val context: Context) {
         params.width = dp(56)
         return ImageView(context).apply {
             setImageResource(R.drawable.ic_chat); setPadding(dp(15), dp(15), dp(15), dp(15))
-            background = shape("#18181B", 28); contentDescription = "Open Freefall"
+            background = glassShape(28); contentDescription = "Open Freefall"
             minimumHeight = dp(56); maxHeight = dp(56); adjustViewBounds = true
             drag(this) { small = false; rebuild() }
         }
@@ -160,7 +170,7 @@ class Bar(private val context: Context) {
         params.width = minOf(screen.width() - dp(24), dp(440))
         params.x = params.x.coerceIn(0, maxOf(0, screen.width() - params.width))
         val box = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL; background = shape("#18181B", 28)
+            orientation = LinearLayout.VERTICAL; background = glassShape(28)
             setPadding(dp(14), dp(4), dp(14), dp(12))
         }
         val top = LinearLayout(context).apply { gravity = Gravity.CENTER_VERTICAL }
