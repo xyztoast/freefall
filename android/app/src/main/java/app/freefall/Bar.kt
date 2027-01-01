@@ -1,9 +1,11 @@
 package app.freefall
 
 import android.app.Activity
+import android.app.Dialog
 import android.content.*
 import android.graphics.*
 import android.graphics.drawable.GradientDrawable
+import android.graphics.drawable.ColorDrawable
 import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.text.InputType
@@ -37,7 +39,7 @@ class VoiceActivity : Activity() {
 }
 
 class Bar(private val context: Context) {
-    private val windows = context.getSystemService(WindowManager::class.java)
+    private var overlay: Dialog? = null
     private val density = context.resources.displayMetrics.density
     private fun dp(v: Int) = (v * density).toInt()
     private val screen get() = screenBounds(context)
@@ -90,7 +92,7 @@ class Bar(private val context: Context) {
                         moved = true
                         params.x = (fromX + dx).toInt().coerceIn(0, maxOf(0, screen.width() - params.width))
                         params.y = (fromY + dy).toInt().coerceIn(0, screen.height() - dp(80))
-                        root?.let { windows.updateViewLayout(it, params) }
+                        overlay?.window?.attributes = params
                     }
                 }
                 MotionEvent.ACTION_UP -> if (!moved) tap()
@@ -103,14 +105,28 @@ class Bar(private val context: Context) {
         if (root != null || !prefs(context).getBoolean("bar", true)) return
         val view = if (small) bubble() else panel()
         root = view
-        windows.addView(view, params)
+        val dialog = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        dialog.setCancelable(false)
+        dialog.setCanceledOnTouchOutside(false)
+        dialog.setContentView(view)
+        dialog.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            attributes = params
+        }
+        overlay = dialog
+        dialog.show()
+        dialog.window?.apply {
+            attributes = params
+            if (android.os.Build.VERSION.SDK_INT >= 31) setBackgroundBlurRadius(dp(24))
+        }
     }
 
     fun remove() {
         input?.let { if (!editingInstructions) draft = it.text.toString() }
         restoreBar?.let { task -> root?.removeCallbacks(task) }
         restoreBar = null
-        root?.let { windows.removeView(it) }
+        overlay?.dismiss()
+        overlay = null
         root = null; input = null; editingInstructions = false
         params.flags = secureFlags
     }
@@ -123,10 +139,10 @@ class Bar(private val context: Context) {
         unfocus()
         view.visibility = View.INVISIBLE
         params.flags = secureFlags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
-        windows.updateViewLayout(view, params)
+        overlay?.window?.attributes = params
         restoreBar?.let(view::removeCallbacks)
         val task = Runnable {
-            if (root === view) { view.visibility = View.VISIBLE; params.flags = secureFlags; windows.updateViewLayout(view, params) }
+            if (root === view) { view.visibility = View.VISIBLE; params.flags = secureFlags; overlay?.window?.attributes = params }
             restoreBar = null
         }
         restoreBar = task
@@ -139,7 +155,7 @@ class Bar(private val context: Context) {
             homeY = params.y
             params.y = minOf(params.y, screen.height() / 4)
             params.flags = WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_SECURE
-            windows.updateViewLayout(root, params)
+            overlay?.window?.attributes = params
         }
         field.requestFocus()
         field.postDelayed({ context.getSystemService(InputMethodManager::class.java).showSoftInput(field, 0) }, 100)
@@ -152,7 +168,7 @@ class Bar(private val context: Context) {
         field.clearFocus()
         params.flags = secureFlags
         params.y = homeY
-        windows.updateViewLayout(root, params)
+        overlay?.window?.attributes = params
     }
 
     private fun bubble(): View {
