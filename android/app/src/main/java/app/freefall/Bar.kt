@@ -257,3 +257,92 @@ class Bar(private val context: Context) {
 
     fun delivered() { if (root != null && !small && params.flags == secureFlags) rebuild() }
 }
+
+
+// Temporary on-screen history of actions performed by the AI.
+class ActionFeed(private val context: Context) {
+    private val density = context.resources.displayMetrics.density
+    private fun dp(value: Int) = (value * density).toInt()
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var dialog: Dialog? = null
+    private var stack: LinearLayout? = null
+    private val pending = mutableMapOf<View, Runnable>()
+
+    fun show(message: String) {
+        if (!prefs(context).getBoolean("feed_enabled", true)) return
+        val duration = prefs(context).getInt("feed_duration", 5).coerceIn(1, 30) * 1000L
+        if (dialog == null) create()
+        val row = TextView(context).apply {
+            text = message
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setPadding(dp(14), dp(10), dp(14), dp(10))
+            background = GradientDrawable().apply {
+                setColor(Color.argb(224, 24, 24, 27))
+                cornerRadius = dp(16).toFloat()
+                setStroke(dp(1), Color.argb(100, 161, 161, 170))
+            }
+            elevation = dp(5).toFloat()
+            alpha = 0f
+            translationY = dp(8).toFloat()
+        }
+        stack?.addView(row, LinearLayout.LayoutParams(dp(280), LinearLayout.LayoutParams.WRAP_CONTENT).apply {
+            bottomMargin = dp(7)
+        })
+        row.animate().alpha(1f).translationY(0f).setDuration(180).start()
+        val task = Runnable {
+            row.animate().alpha(0f).translationY(-dp(5).toFloat()).setDuration(300).withEndAction {
+                stack?.removeView(row)
+                pending.remove(row)
+                if (stack?.childCount == 0) close()
+            }.start()
+        }
+        pending[row] = task
+        handler.postDelayed(task, duration)
+    }
+
+    private fun create() {
+        val content = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+        }
+        val d = Dialog(context, android.R.style.Theme_Translucent_NoTitleBar)
+        d.setCancelable(false)
+        d.setContentView(content)
+        val corner = prefs(context).getString("feed_corner", "bottom_right")
+        val gravity = when (corner) {
+            "top_left" -> Gravity.TOP or Gravity.LEFT
+            "top_right" -> Gravity.TOP or Gravity.RIGHT
+            "bottom_left" -> Gravity.BOTTOM or Gravity.LEFT
+            else -> Gravity.BOTTOM or Gravity.RIGHT
+        }
+        d.window?.apply {
+            setBackgroundDrawable(ColorDrawable(Color.TRANSPARENT))
+            attributes = WindowManager.LayoutParams(
+                dp(296), WindowManager.LayoutParams.WRAP_CONTENT,
+                WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                    WindowManager.LayoutParams.FLAG_SECURE,
+                PixelFormat.TRANSLUCENT
+            ).apply {
+                this.gravity = gravity
+                x = dp(10)
+                y = dp(10)
+            }
+        }
+        dialog = d
+        stack = content
+        d.show()
+        d.window?.attributes = d.window?.attributes?.apply { this.gravity = gravity; x = dp(10); y = dp(10) }
+    }
+
+    private fun close() {
+        pending.values.forEach(handler::removeCallbacks)
+        pending.clear()
+        dialog?.dismiss()
+        dialog = null
+        stack = null
+    }
+}
