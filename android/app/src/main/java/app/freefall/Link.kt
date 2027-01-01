@@ -185,6 +185,49 @@ class LinkService : Service() {
         catch (e: Exception) { reply(cmd, false, e.message ?: "failed", asked) }
     }
 
+    private fun actionLabel(cmd: JSONObject): String {
+        val args = cmd.optJSONObject("args") ?: JSONObject()
+        return when (cmd.optString("operation")) {
+            "tap" -> "Tapped screen"
+            "swipe" -> "Swiped screen"
+            "hold" -> "Held screen"
+            "drag" -> "Dragged on screen"
+            "type_text" -> "Typed text"
+            "press_button" -> "Pressed ${args.optString("button").replaceFirstChar { it.uppercase() }}"
+            "key_press" -> {
+                val keys = args.optString("keys").split(",").joinToString(" + ") {
+                    when (it.trim().lowercase()) {
+                        "space" -> "Space"
+                        "shift" -> "Shift"
+                        "ctrl" -> "Ctrl"
+                        "alt" -> "Alt"
+                        "enter" -> "Enter"
+                        "escape" -> "Esc"
+                        "backspace" -> "Backspace"
+                        else -> it.trim().uppercase()
+                    }
+                }
+                "Pressed $keys"
+            }
+            "mouse" -> when (args.optString("action")) {
+                "click" -> "${args.optString("button").replaceFirstChar { it.uppercase() }}-clicked"
+                "move" -> "Moved mouse"
+                "look" -> "Moved camera"
+                else -> "Used mouse"
+            }
+            "screenshot" -> "Took screenshot"
+            "screen_read" -> "Read screen"
+            "launch_app" -> "Opened ${args.optString("package")}"
+            "open_url" -> "Opened web link"
+            "device_info" -> "Checked device info"
+            "battery_info" -> "Checked battery"
+            "storage_info" -> "Checked storage"
+            "network_info" -> "Checked network"
+            "list_apps" -> "Listed installed apps"
+            else -> cmd.optString("operation").replace('_', ' ').replaceFirstChar { it.uppercase() }
+        }
+    }
+
     private fun reply(cmd: JSONObject, ok: Boolean, value: Any, asked: Boolean) {
         val out = JSONObject().put("type", "result").put("id", cmd.getString("id")).put("ok", ok)
         if (ok) out.put("data", value) else out.put("error", JSONObject().put("code", value).put("message", value))
@@ -206,6 +249,7 @@ class LinkService : Service() {
             ScreenService.instance?.bar?.delivered()
         }
         record(this, "${cmd.optString("operation")}: ${if (ok) "done" else value}${if (asked) " (asked you)" else ""}")
+        if (ok) ScreenService.instance?.feed?.show(actionLabel(cmd))
     }
 
     private fun tap(intent: Intent, code: Int) = PendingIntent.getActivity(this, code, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
