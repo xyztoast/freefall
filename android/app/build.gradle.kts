@@ -17,7 +17,7 @@ android {
     }
     // Use the key the build workflow saves, so new builds can install over old ones.
     signingConfigs.getByName("debug") {
-        val saved = java.io.File(System.getProperty("user.home"), ".android/debug.keystore")
+        val saved = file(System.getProperty("user.home") + "/.android/debug.keystore")
         if (saved.exists()) storeFile = saved
     }
     // Optimized and non-debuggable: debuggable Compose apps are very laggy.
